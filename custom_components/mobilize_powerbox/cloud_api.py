@@ -1,12 +1,15 @@
 """Client de l'API cloud Mobilize (appli My PowerBox), non officielle.
 
 Chaîne d'authentification :
-1. Renault ID (SAP Gigya, OIDC) : code d'autorisation + PKCE, puis `refresh_token`.
-2. Firebase Auth : l'`id_token` Gigya est échangé contre un jeton Firebase (1 h).
+1. Renault ID (SAP Gigya, OIDC) : code d'autorisation + PKCE + nonce haché. Le code
+   s'obtient par e-mail et mot de passe (comme la page Renault ID) ou en collant
+   l'URL `powerbox:/?code=...` d'une connexion faite dans un navigateur.
+2. Firebase Auth : l'`id_token` Gigya est échangé une seule fois contre une session
+   Firebase, renouvelée ensuite avec son propre `refresh_token`.
 3. API REST `egw-proxy-api` et Firestore avec le jeton Firebase.
 
-Les clés de l'appli (clé API Gigya, client OIDC, clé API Firebase) ne sont pas dans
-le dépôt : l'utilisateur les fournit. Aucun jeton n'est jamais journalisé.
+Les identifiants publics de l'appli sont fournis par défaut (remplaçables).
+Aucun mot de passe n'est conservé et aucun jeton n'est jamais journalisé.
 
 Module sans dépendance à Home Assistant (appels bloquants `requests`, à lancer dans
 l'executor) pour pouvoir être utilisé par le script de preuve de concept.
@@ -29,7 +32,13 @@ import requests
 _LOGGER = logging.getLogger(__name__)
 
 GIGYA_OIDC_BASE = "https://gigya-prod-eu1.idconnect.renaultgroup.com/oidc/op/v1.0/{api_key}"
+GIGYA_HOST = "https://gigya-prod-eu1.idconnect.renaultgroup.com"
 GIGYA_ACCOUNTS_BASE = "https://accounts.eu1.gigya.com"
+IDCONNECT_BASE = "https://idconnect.renaultgroup.com"
+IDCONNECT_CONSENTS = IDCONNECT_BASE + "/wired/commerce/v1/persons/{person_id}/oidc-consents"
+# Clé publique de la page Renault ID (config de idconnect.renaultgroup.com)
+RENAULT_ID_USER_KEY = "AHw8Djb00NzN"
+GIGYA_INVALID_LOGIN = 403042
 REDIRECT_URI = "powerbox:/"
 UI_LOCALES = "fr-FR"
 OIDC_SCOPE ="openid email profile personId lang renaultGroupFull basic contact address"
@@ -81,6 +90,14 @@ class CloudError(Exception):
 
 class CloudAuthError(CloudError):
     """Session Renault ID expirée ou refusée : il faut se reconnecter."""
+
+
+class CloudInvalidCredentials(CloudAuthError):
+    """E-mail ou mot de passe Renault ID refusé."""
+
+
+class CloudLoginStepRequired(CloudAuthError):
+    """Renault ID exige une étape navigateur (vérification, CGU...) : connexion par URL."""
 
 
 def effective_keys(
@@ -314,6 +331,160 @@ class MobilizeCloudClient:
                 }
             )
             self._exchange_firebase()
+
+    # ------------------------------------------------------ e-mail + mot de passe
+    def _gigya_call(self, endpoint: str, data: dict[str, str]) -> dict[str, Any]:
+        try:
+            response = self._session.post(
+                f"{GIGYA_HOST}/{endpoint}", data={**data, "format": "json"}, timeout=TIMEOUT
+            )
+        except requests.RequestException as err:
+            raise CloudError(f"Renault ID injoignable : {type(err).__name__}") from err
+        payload = _json_or_empty(response)
+        if response.status_code >= 500 or not isinstance(payload, dict):
+            raise CloudError(f"Renault ID : HTTP {response.status_code}")
+        return payload
+
+    def login_with_password(self, email: str, password: str) -> None:
+        """Connexion Renault ID par e-mail et mot de passe, comme la page web.
+
+        Enregistre l'appareil, se connecte, récupère la signature du consentement
+        déjà donné à l'appli, termine l'autorisation OIDC puis ouvre la session
+        Firebase. Le mot de passe n'est pas conservé.
+        """
+        with self._lock:
+            api_key = self._gigya_api_key
+            payload = self._gigya_call(
+                "accounts.webSdkBootstrap",
+                {"apiKey": api_key, "pageURL": IDCONNECT_BASE + "/", "sdk": "js_latest"},
+            )
+            if payload.get("errorCode"):
+                raise CloudError(f"Renault ID : {payload.get('errorMessage')}")
+
+            payload = self._gigya_call(
+                "accounts.login",
+                {
+                    "apiKey": api_key,
+                    "loginID": email,
+                    "password": password,
+                    "sessionExpiration": "-2",
+                    "targetEnv": "jssdk",
+                },
+            )
+            error_code = payload.get("errorCode") or 0
+            if error_code == GIGYA_INVALID_LOGIN:
+                raise CloudInvalidCredentials("E-mail ou mot de passe incorrect")
+            if error_code:
+                raise CloudLoginStepRequired(
+                    f"Renault ID demande une étape supplémentaire ({error_code} "
+                    f"{payload.get('errorMessage', '')})"
+                )
+            session_info = payload.get("sessionInfo") or {}
+            login_token = session_info.get("login_token") or session_info.get("cookieValue")
+            uid = payload.get("UID")
+            if not login_token or not uid:
+                raise CloudError("Renault ID n'a pas ouvert de session")
+
+            payload = self._gigya_call(
+                "accounts.getJWT",
+                {
+                    "apiKey": api_key,
+                    "login_token": login_token,
+                    "fields": "data.personId,data.gigyaDataCenter",
+                    "expiration": "600",
+                },
+            )
+            session_jwt = payload.get("id_token")
+            person_id = jwt_claims(session_jwt).get("data.personId")
+            if not person_id:
+                raise CloudLoginStepRequired("Compte Renault ID sans personId")
+
+            verifier, challenge = generate_pkce()
+            state = secrets.token_urlsafe(16)
+            raw_nonce, nonce = generate_nonce()
+            response = self._get_no_redirect(
+                build_authorize_url(api_key, self._client_id, challenge, state, nonce)
+            )
+            query = parse_qs(urlparse(response.headers.get("Location", "")).query)
+            context = (query.get("context") or [None])[0]
+            scope = (query.get("scope") or [OIDC_SCOPE])[0]
+            if not context:
+                raise CloudError("Renault ID : autorisation impossible")
+
+            signature = self._consent_signature(person_id, session_jwt, context, scope, uid)
+            consent = json.dumps(
+                {
+                    "scope": scope,
+                    "clientID": self._client_id,
+                    "context": context,
+                    "UID": uid,
+                    "consent": True,
+                },
+                separators=(",", ":"),
+            )
+            response = self._get_no_redirect(
+                f"{self._oidc_base}/authorize/continue",
+                params={
+                    "context": context,
+                    "login_token": login_token,
+                    "consent": consent,
+                    "sig": signature,
+                    "userKey": RENAULT_ID_USER_KEY,
+                    "gig_ui_locales": UI_LOCALES,
+                },
+            )
+            location = response.headers.get("Location", "")
+            if not location.startswith("powerbox:"):
+                error = parse_qs(urlparse(location).query).get("errorMessage", [""])[0]
+                raise CloudLoginStepRequired(
+                    f"Renault ID n'a pas délivré de code {error}".strip()
+                )
+            code = extract_code(location, state)
+
+            self._raw_nonce = raw_nonce
+            self._token_request(
+                {
+                    "grant_type": "authorization_code",
+                    "code": code,
+                    "redirect_uri": REDIRECT_URI,
+                    "client_id": self._client_id,
+                    "code_verifier": verifier,
+                }
+            )
+            self._exchange_firebase()
+
+    def _get_no_redirect(self, url: str, **kwargs: Any) -> requests.Response:
+        try:
+            return self._session.get(url, allow_redirects=False, timeout=TIMEOUT, **kwargs)
+        except requests.RequestException as err:
+            raise CloudError(f"Renault ID injoignable : {type(err).__name__}") from err
+
+    def _consent_signature(
+        self, person_id: str, session_jwt: str, context: str, scope: str, uid: str
+    ) -> str:
+        """Signature du consentement à l'appli, délivrée par l'API de la page Renault ID."""
+        url = IDCONNECT_CONSENTS.format(person_id=person_id)
+        params = {"context": context, "clientId": self._client_id, "scope": scope, "UID": uid}
+        cookies = {"oneSession": session_jwt}
+        try:
+            response = self._session.get(url, params=params, cookies=cookies, timeout=TIMEOUT)
+            signature = None
+            if response.status_code == 200:
+                signature = _json_or_empty(response).get("signature")
+            if not signature:
+                # Consentement jamais donné à l'appli : on le donne, comme la page web
+                response = self._session.post(
+                    url, params={**params, "consent": "true"}, cookies=cookies, timeout=TIMEOUT
+                )
+                if response.status_code < 300:
+                    signature = _json_or_empty(response).get("signature")
+        except requests.RequestException as err:
+            raise CloudError(f"Renault ID injoignable : {type(err).__name__}") from err
+        if not signature:
+            raise CloudLoginStepRequired(
+                f"Consentement Renault ID impossible (HTTP {response.status_code})"
+            )
+        return signature
 
     def _refresh_gigya(self) -> None:
         if not self._refresh_token:

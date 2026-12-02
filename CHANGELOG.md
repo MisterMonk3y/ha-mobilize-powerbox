@@ -13,7 +13,9 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 L'API locale de la borne n'expose pas le planning de charge : il est enregistré dans le cloud Mobilize de l'appli My PowerBox. Cette version permet, en option, de le lire et de le modifier depuis Home Assistant.
 
-- Étape optionnelle **Compte Mobilize** à la création de l'intégration et dans les options : connexion Renault ID (y compris le code de validation par e-mail), reconnexion, retrait
+- Étape optionnelle **Compte Mobilize** à la création de l'intégration et dans les options : ajout, reconnexion, retrait
+- Connexion par **e-mail et mot de passe Renault ID**, directement dans Home Assistant ; le mot de passe n'est pas enregistré
+- Connexion par navigateur en option avancée, pour les comptes qui exigent une vérification supplémentaire
 - Session conservée et renouvelée automatiquement ; si elle expire, Home Assistant lance la **réauthentification**
 - Identifiants publics de l'appli My PowerBox fournis par l'intégration, remplaçables dans les options (« Clés de l'appli My PowerBox (avancé) »)
 - **PowerBox Planning de charge** (`sensor.powerbox_charge_schedule`) : plages en heure locale ; attributs `slots`, `slots_utc`, `smart_charge`, `soc_min_level`, `eco_mode_dates` ; lecture toutes les heures
@@ -25,7 +27,7 @@ L'API locale de la borne n'expose pas le planning de charge : il est enregistré
 - Tests automatisés : conversion UTC et heure d'été, client cloud, parcours de configuration
 
 ### 📚 Documentation
-- README : section « Planning de Charge » avec la procédure de connexion pas à pas, dépannage et exemple d'automatisation
+- README : section « Planning de Charge » (connexion, capteur, service, exemple d'automatisation) et dépannage
 - README lisible dans HACS : les encadrés GitHub (`> [!NOTE]`), mal affichés par HACS, sont remplacés par du Markdown simple
 
 ### ⚠️ Compatibilité

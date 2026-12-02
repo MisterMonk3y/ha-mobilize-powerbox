@@ -1,7 +1,7 @@
 """Config flow for Mobilize PowerBox integration."""
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 import logging
 import secrets
 from typing import Any
@@ -42,6 +42,8 @@ from .const import (
 from .cloud_api import (
     CloudAuthError,
     CloudError,
+    CloudInvalidCredentials,
+    CloudLoginStepRequired,
     MobilizeCloudClient,
     build_authorize_url,
     effective_keys,
@@ -52,9 +54,12 @@ from .cloud_api import (
 )
 
 CONF_REDIRECT_URL = "redirect_url"
+CONF_EMAIL = "email"
 ERROR_CLOUD_AUTH = "cloud_auth"
 ERROR_CLOUD_CONNECT = "cloud_connect"
 ERROR_CLOUD_NO_CHARGE_POINT = "cloud_no_charge_point"
+ERROR_CLOUD_INVALID_AUTH = "cloud_invalid_auth"
+ERROR_CLOUD_STEP_REQUIRED = "cloud_step_required"
 
 # Désactiver les avertissements SSL pour certificats auto-signés
 requests.packages.urllib3.disable_warnings(InsecureRequestWarning)
@@ -142,10 +147,79 @@ class MobilizeCloudSteps:
         return effective_keys(*(self._cloud_data.get(key) for key in CONF_CLOUD_KEYS))
 
     async def async_step_cloud(self, user_input=None):
-        """Ajout du compte Mobilize : connexion directe si les clés sont connues."""
-        if all(self._keys()):
-            return await self.async_step_cloud_auth()
-        return await self.async_step_cloud_keys()
+        """Ajout du compte Mobilize : choix de la méthode de connexion."""
+        if not all(self._keys()):
+            return await self.async_step_cloud_keys()
+        return self.async_show_menu(
+            step_id="cloud", menu_options=["cloud_login", "cloud_auth"]
+        )
+
+    async def async_step_cloud_login(self, user_input=None):
+        """Connexion Renault ID par e-mail et mot de passe (non conservé)."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            email = user_input[CONF_EMAIL].strip()
+            password = user_input[CONF_PASSWORD]
+            result = await self._async_cloud_connect(
+                lambda client: client.login_with_password(email, password), errors
+            )
+            if result is not None:
+                return result
+
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_EMAIL): TextSelector(
+                    TextSelectorConfig(type=TextSelectorType.EMAIL, autocomplete="username")
+                ),
+                vol.Required(CONF_PASSWORD): TextSelector(
+                    TextSelectorConfig(
+                        type=TextSelectorType.PASSWORD, autocomplete="current-password"
+                    )
+                ),
+            }
+        )
+        return self.async_show_form(
+            step_id="cloud_login", data_schema=schema, errors=errors
+        )
+
+    async def _async_cloud_connect(
+        self, login: Callable[[MobilizeCloudClient], None], errors: dict[str, str]
+    ):
+        """Connexion, puis suite du parcours ; None et `errors` remplis en cas d'échec."""
+        try:
+            tokens, ids = await self.hass.async_add_executor_job(self._cloud_login, login)
+        except CloudInvalidCredentials:
+            errors["base"] = ERROR_CLOUD_INVALID_AUTH
+            return None
+        except CloudLoginStepRequired as err:
+            _LOGGER.warning("Connexion Renault ID incomplète : %s", err)
+            errors["base"] = ERROR_CLOUD_STEP_REQUIRED
+            return None
+        except CloudAuthError as err:
+            _LOGGER.warning("Connexion Renault ID refusée : %s", err)
+            errors["base"] = ERROR_CLOUD_AUTH
+            return None
+        except CloudError as err:
+            _LOGGER.warning("Cloud Mobilize injoignable : %s", err)
+            errors["base"] = ERROR_CLOUD_CONNECT
+            return None
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Erreur inattendue pendant la connexion Mobilize")
+            errors["base"] = ERROR_UNKNOWN
+            return None
+
+        if not ids:
+            errors["base"] = ERROR_CLOUD_NO_CHARGE_POINT
+            return None
+        self._cloud_data.update(tokens)
+        self._charge_point_ids = ids
+        current = self._cloud_data.get(CONF_CLOUD_CHARGE_POINT_ID)
+        if len(ids) == 1 or current in ids:
+            self._cloud_data[CONF_CLOUD_CHARGE_POINT_ID] = (
+                current if current in ids else ids[0]
+            )
+            return await self._async_cloud_finish(self._cloud_data)
+        return await self.async_step_cloud_charge_point()
 
     async def async_step_cloud_keys(self, user_input=None):
         """Clés de l'appli My PowerBox, pour remplacer celles de l'intégration."""
@@ -158,7 +232,7 @@ class MobilizeCloudSteps:
                 else:
                     # Vide : on revient à la clé fournie par l'intégration
                     self._cloud_data.pop(key, None)
-            return await self.async_step_cloud_auth()
+            return await self.async_step_cloud()
 
         marker = vol.Optional if defaults else vol.Required
         schema = vol.Schema(
@@ -179,31 +253,15 @@ class MobilizeCloudSteps:
         if user_input is not None and self._pkce_verifier:
             try:
                 code = extract_code(user_input[CONF_REDIRECT_URL], self._oauth_state)
-                tokens, ids = await self.hass.async_add_executor_job(
-                    self._cloud_login, code, self._pkce_verifier, self._raw_nonce
-                )
-            except CloudAuthError as err:
-                _LOGGER.warning("Connexion Renault ID refusée : %s", err)
+            except CloudAuthError:
                 errors["base"] = ERROR_CLOUD_AUTH
-            except CloudError as err:
-                _LOGGER.warning("Cloud Mobilize injoignable : %s", err)
-                errors["base"] = ERROR_CLOUD_CONNECT
-            except Exception:  # noqa: BLE001
-                _LOGGER.exception("Erreur inattendue pendant la connexion Mobilize")
-                errors["base"] = ERROR_UNKNOWN
             else:
-                if not ids:
-                    errors["base"] = ERROR_CLOUD_NO_CHARGE_POINT
-                else:
-                    self._cloud_data.update(tokens)
-                    self._charge_point_ids = ids
-                    current = self._cloud_data.get(CONF_CLOUD_CHARGE_POINT_ID)
-                    if len(ids) == 1 or current in ids:
-                        self._cloud_data[CONF_CLOUD_CHARGE_POINT_ID] = (
-                            current if current in ids else ids[0]
-                        )
-                        return await self._async_cloud_finish(self._cloud_data)
-                    return await self.async_step_cloud_charge_point()
+                verifier, raw_nonce = self._pkce_verifier, self._raw_nonce
+                result = await self._async_cloud_connect(
+                    lambda client: client.exchange_code(code, verifier, raw_nonce), errors
+                )
+                if result is not None:
+                    return result
 
         # Nouveau PKCE à chaque affichage : un code ne sert qu'une fois
         self._pkce_verifier, challenge = generate_pkce()
@@ -241,12 +299,12 @@ class MobilizeCloudSteps:
         return self.async_show_form(step_id="cloud_charge_point", data_schema=schema)
 
     def _cloud_login(
-        self, code: str, verifier: str, raw_nonce: str | None
+        self, login: Callable[[MobilizeCloudClient], None]
     ) -> tuple[dict[str, str], list[str]]:
-        """Échange le code puis liste les bornes (exécuté dans l'executor)."""
+        """Connexion puis liste des bornes (exécuté dans l'executor)."""
         client = MobilizeCloudClient(*self._keys())
         try:
-            client.exchange_code(code, verifier, raw_nonce)
+            login(client)
             ids = client.get_charge_point_ids()
             if not client.refresh_token or not client.firebase_refresh_token:
                 raise CloudAuthError("Session Renault ID ou Firebase incomplète")
@@ -335,7 +393,7 @@ class PowerBoxConfigFlow(MobilizeCloudSteps, config_entries.ConfigFlow, domain=D
         self._cloud_data = {
             key: entry_data[key] for key in CONF_CLOUD_ALL if key in entry_data
         }
-        return await self.async_step_cloud_auth()
+        return await self.async_step_cloud()
 
     async def _async_cloud_finish(self, cloud_data: dict[str, Any]):
         if self.source == config_entries.SOURCE_REAUTH:

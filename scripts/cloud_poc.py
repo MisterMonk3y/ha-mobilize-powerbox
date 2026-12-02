@@ -26,7 +26,6 @@ import json
 from pathlib import Path
 import secrets
 import sys
-from urllib.parse import parse_qs, urljoin, urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
 PACKAGE = ROOT / "custom_components" / "mobilize_powerbox"
@@ -199,70 +198,14 @@ def cmd_login_finish(args) -> None:
     print("\n=> Option (a) connexion par navigateur : OK")
 
 
-def _location(response) -> str | None:
-    location = response.headers.get("Location")
-    return urljoin(response.url, location) if location and not location.startswith("powerbox:") else location
-
-
 def cmd_login_password(args) -> None:
-    """Option (b), expérimentale : accounts.login puis authorize/continue."""
+    """Option (b) : e-mail et mot de passe, sans navigateur (même code que l'intégration)."""
     state = load_state(args.state)
     require_keys(state)
     email = input("E-mail Renault ID : ").strip()
     password = getpass.getpass("Mot de passe (non affiché, non enregistré) : ")
-
     client = make_client(state, args.state)
-    http = client._session  # même session (cookies Gigya)
-    response = http.post(
-        f"{cloud_api.GIGYA_ACCOUNTS_BASE}/accounts.login",
-        data={"apiKey": keys(state)[0], "loginID": email, "password": password},
-        timeout=cloud_api.TIMEOUT,
-    )
-    payload = response.json()
-    if payload.get("errorCode") != 0:
-        sys.exit(f"accounts.login refusé : errorCode={payload.get('errorCode')} "
-                 f"{payload.get('errorMessage')} {payload.get('errorDetails', '')}")
-    login_token = (payload.get("sessionInfo") or {}).get("cookieValue")
-    if not login_token:
-        sys.exit("accounts.login : pas de login_token dans la réponse")
-    print("accounts.login OK (login_token obtenu, non affiché).")
-
-    verifier, challenge = cloud_api.generate_pkce()
-    state_param = secrets.token_urlsafe(16)
-    raw_nonce, nonce = cloud_api.generate_nonce()
-    url = cloud_api.build_authorize_url(
-        keys(state)[0], keys(state)[1], challenge, state_param, nonce
-    )
-    oidc_base = cloud_api.GIGYA_OIDC_BASE.format(api_key=keys(state)[0])
-    response = http.get(url, allow_redirects=False, timeout=cloud_api.TIMEOUT)
-    continued = False
-    code = None
-    for _ in range(10):
-        location = _location(response)
-        parsed = urlparse(location or "")
-        print(f"  HTTP {response.status_code} -> {parsed.scheme}://{parsed.netloc}{parsed.path}")
-        if not location:
-            break
-        if location.startswith("powerbox:"):
-            code = cloud_api.extract_code(location, state_param)
-            break
-        context = (parse_qs(parsed.query).get("context") or [None])[0]
-        if context and not continued:
-            continued = True
-            response = http.get(
-                f"{oidc_base}/authorize/continue",
-                params={"context": context, "login_token": login_token},
-                allow_redirects=False,
-                timeout=cloud_api.TIMEOUT,
-            )
-        else:
-            response = http.get(location, allow_redirects=False, timeout=cloud_api.TIMEOUT)
-
-    if not code:
-        sys.exit("=> Option (b) : pas de code obtenu (consentement ou étape navigateur "
-                 "requise). Utilise `login` (option a).")
-    client.exchange_code(code, verifier, raw_nonce)
-    state["raw_nonce"] = raw_nonce
+    client.login_with_password(email, password)
     _finish_login(client, state, args.state)
     print("\n=> Option (b) connexion sans navigateur : OK")
 

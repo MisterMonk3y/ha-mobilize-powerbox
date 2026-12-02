@@ -37,7 +37,7 @@
         }
       },
       "cloud_auth": {
-        "title": "Connexion Renault ID",
+        "title": "Connexion par navigateur (avancé)",
         "description": "1. Ouvre [ce lien de connexion]({auth_url}) et connecte-toi avec ton compte My PowerBox.\n2. La page finit sur une adresse `powerbox:/?code=…` que le navigateur ne sait pas ouvrir. Copie-la depuis la barre d'adresse, ou depuis les outils de développement (F12, onglet Réseau, « Conserver le journal ») : en-tête Location de la dernière requête.\n3. Colle-la ci-dessous. Ce lien ne sert qu'une fois.",
         "data": {
           "redirect_url": "URL powerbox:/?code=…"
@@ -48,6 +48,22 @@
         "data": {
           "cloud_charge_point_id": "Borne"
         }
+      },
+      "cloud": {
+        "title": "Connexion au compte Mobilize",
+        "description": "Choisissez comment vous connecter à votre compte Renault ID (celui de l'appli My PowerBox).",
+        "menu_options": {
+          "cloud_login": "E-mail et mot de passe (recommandé)",
+          "cloud_auth": "Connexion par navigateur (avancé)"
+        }
+      },
+      "cloud_login": {
+        "title": "Compte Renault ID",
+        "description": "Saisissez l'e-mail et le mot de passe de l'appli My PowerBox. Le mot de passe sert uniquement à la connexion : il n'est pas enregistré.",
+        "data": {
+          "email": "E-mail",
+          "password": "Mot de passe"
+        }
       }
     },
     "error": {
@@ -57,7 +73,9 @@
       "unknown": "Erreur inattendue lors de la connexion.",
       "cloud_auth": "Connexion Renault ID refusée ou code expiré. Recommence avec le nouveau lien.",
       "cloud_connect": "Cloud Mobilize injoignable. Réessaie plus tard.",
-      "cloud_no_charge_point": "Aucune borne n'est rattachée à ce compte Mobilize."
+      "cloud_no_charge_point": "Aucune borne n'est rattachée à ce compte Mobilize.",
+      "cloud_invalid_auth": "E-mail ou mot de passe incorrect.",
+      "cloud_step_required": "Renault ID demande une vérification supplémentaire. Connectez-vous une fois dans l'appli My PowerBox ou sur le site Renault ID, puis réessayez, ou utilisez « Connexion par navigateur (avancé) »."
     },
     "abort": {
       "already_configured": "Cette PowerBox est déjà configurée",
@@ -97,7 +115,7 @@
         }
       },
       "cloud_auth": {
-        "title": "Connexion Renault ID",
+        "title": "Connexion par navigateur (avancé)",
         "description": "1. Ouvre [ce lien de connexion]({auth_url}) et connecte-toi avec ton compte My PowerBox.\n2. La page finit sur une adresse `powerbox:/?code=…` que le navigateur ne sait pas ouvrir. Copie-la depuis la barre d'adresse, ou depuis les outils de développement (F12, onglet Réseau, « Conserver le journal ») : en-tête Location de la dernière requête.\n3. Colle-la ci-dessous. Ce lien ne sert qu'une fois.",
         "data": {
           "redirect_url": "URL powerbox:/?code=…"
@@ -112,6 +130,22 @@
       "cloud_remove": {
         "title": "Retirer le compte Mobilize",
         "description": "Home Assistant ne lira et ne modifiera plus le planning de charge. Le planning déjà enregistré dans le cloud continue de s'appliquer."
+      },
+      "cloud": {
+        "title": "Connexion au compte Mobilize",
+        "description": "Choisissez comment vous connecter à votre compte Renault ID (celui de l'appli My PowerBox).",
+        "menu_options": {
+          "cloud_login": "E-mail et mot de passe (recommandé)",
+          "cloud_auth": "Connexion par navigateur (avancé)"
+        }
+      },
+      "cloud_login": {
+        "title": "Compte Renault ID",
+        "description": "Saisissez l'e-mail et le mot de passe de l'appli My PowerBox. Le mot de passe sert uniquement à la connexion : il n'est pas enregistré.",
+        "data": {
+          "email": "E-mail",
+          "password": "Mot de passe"
+        }
       }
     },
     "error": {
@@ -121,7 +155,9 @@
       "unknown": "Erreur inattendue lors de la connexion.",
       "cloud_auth": "Connexion Renault ID refusée ou code expiré. Recommence avec le nouveau lien.",
       "cloud_connect": "Cloud Mobilize injoignable. Réessaie plus tard.",
-      "cloud_no_charge_point": "Aucune borne n'est rattachée à ce compte Mobilize."
+      "cloud_no_charge_point": "Aucune borne n'est rattachée à ce compte Mobilize.",
+      "cloud_invalid_auth": "E-mail ou mot de passe incorrect.",
+      "cloud_step_required": "Renault ID demande une vérification supplémentaire. Connectez-vous une fois dans l'appli My PowerBox ou sur le site Renault ID, puis réessayez, ou utilisez « Connexion par navigateur (avancé) »."
     }
   },
   "services": {

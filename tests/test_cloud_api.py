@@ -15,10 +15,11 @@ FIREBASE_KEY = "firebase-key"
 
 
 class FakeResponse:
-    def __init__(self, status=200, payload=None, text=None):
+    def __init__(self, status=200, payload=None, text=None, headers=None):
         self.status_code = status
         self._payload = payload
         self.text = text if text is not None else json.dumps(payload)
+        self.headers = headers or {}
 
     def json(self):
         if self._payload is None:
@@ -50,6 +51,9 @@ class FakeSession:
 
     def post(self, url, **kwargs):
         return self._match("POST", url, **kwargs)
+
+    def get(self, url, **kwargs):
+        return self._match("GET", url, **kwargs)
 
     def request(self, method, url, **kwargs):
         return self._match(method, url, **kwargs)
@@ -329,3 +333,127 @@ def test_effective_keys_prefer_user_values(cloud_api, monkeypatch):
     assert cloud_api.effective_keys("g", None, "") == ("g", "dc", "df")
     monkeypatch.setattr(cloud_api, "DEFAULT_FIREBASE_API_KEY", "")
     assert not cloud_api.has_default_keys()
+
+
+def _jwt(claims):
+    body = base64.urlsafe_b64encode(json.dumps(claims).encode()).rstrip(b"=").decode()
+    return f"header.{body}.sig"
+
+
+def _password_routes(session_box, login_payload=None, consent=None):
+    """Parcours complet de la page Renault ID, simulé."""
+
+    def continue_redirect(url, **kwargs):
+        authorize = next(c for c in session_box[0].calls if c[1].endswith("authorize") or "/authorize?" in c[1])
+        state = parse_qs(urlparse(authorize[1]).query)["state"][0]
+        return FakeResponse(302, payload={}, headers={"Location": f"powerbox:/?code=c1&state={state}"})
+
+    return [
+        ("POST", "accounts.webSdkBootstrap", FakeResponse(payload={"errorCode": 0})),
+        (
+            "POST",
+            "accounts.login",
+            FakeResponse(
+                payload=login_payload
+                or {"errorCode": 0, "UID": "uid-1", "sessionInfo": {"login_token": "st2.s.lt"}}
+            ),
+        ),
+        (
+            "POST",
+            "accounts.getJWT",
+            FakeResponse(payload={"errorCode": 0, "id_token": _jwt({"data.personId": "p-1"})}),
+        ),
+        ("GET", "/authorize/continue", continue_redirect),
+        (
+            "GET",
+            "/authorize",
+            FakeResponse(
+                302,
+                payload={},
+                headers={"Location": "https://idconnect.renaultgroup.com/proxy.html?context=ctx-1&scope=openid%20email&mode=login"},
+            ),
+        ),
+        ("GET", "oidc-consents", consent or FakeResponse(payload={"signature": "sig-1"})),
+        ("POST", "/token", _token("refresh-2")),
+        (
+            "POST",
+            "verifyAssertion",
+            FakeResponse(payload={"idToken": "fb", "refreshToken": "fb-1", "expiresIn": "3600"}),
+        ),
+    ]
+
+
+def test_login_with_password_full_flow(cloud_api):
+    box = []
+    session = FakeSession([])
+    box.append(session)
+    session.routes = _password_routes(box)
+    firebase_refresh = []
+    client = _client(
+        cloud_api, session, refresh=None, on_firebase_refresh_token=firebase_refresh.append
+    )
+    client.login_with_password("me@example.com", "secret")
+
+    login = next(c for c in session.calls if "accounts.login" in c[1])[2]["data"]
+    assert login["loginID"] == "me@example.com"
+    assert login["targetEnv"] == "jssdk"
+
+    consents = next(c for c in session.calls if "oidc-consents" in c[1])
+    assert "/persons/p-1/oidc-consents" in consents[1]
+    assert consents[2]["cookies"] == {"oneSession": _jwt({"data.personId": "p-1"})}
+    assert consents[2]["params"]["context"] == "ctx-1"
+    assert consents[2]["params"]["UID"] == "uid-1"
+
+    cont = next(c for c in session.calls if "/authorize/continue" in c[1])[2]
+    assert cont["allow_redirects"] is False
+    assert cont["params"]["sig"] == "sig-1"
+    assert cont["params"]["userKey"] == cloud_api.RENAULT_ID_USER_KEY
+    assert cont["params"]["login_token"] == "st2.s.lt"
+    assert json.loads(cont["params"]["consent"]) == {
+        "scope": "openid email",
+        "clientID": CLIENT_ID,
+        "context": "ctx-1",
+        "UID": "uid-1",
+        "consent": True,
+    }
+
+    token = next(c for c in session.calls if c[1].endswith("/token"))[2]["data"]
+    assert token["code"] == "c1"
+    assert client.refresh_token == "refresh-2"
+    assert firebase_refresh == ["fb-1"]
+    # Le mot de passe ne part qu'une fois, vers accounts.login
+    assert sum("secret" in json.dumps(c[2], default=str) for c in session.calls) == 1
+
+
+def test_login_with_password_invalid_credentials(cloud_api):
+    box = []
+    session = FakeSession([])
+    box.append(session)
+    session.routes = _password_routes(box, login_payload={"errorCode": 403042})
+    with pytest.raises(cloud_api.CloudInvalidCredentials):
+        _client(cloud_api, session, refresh=None).login_with_password("me@example.com", "bad")
+
+
+def test_login_with_password_extra_step(cloud_api):
+    box = []
+    session = FakeSession([])
+    box.append(session)
+    session.routes = _password_routes(
+        box, login_payload={"errorCode": 403101, "errorMessage": "Pending TFA"}
+    )
+    with pytest.raises(cloud_api.CloudLoginStepRequired):
+        _client(cloud_api, session, refresh=None).login_with_password("me@example.com", "pw")
+
+
+def test_login_with_password_gives_missing_consent(cloud_api):
+    box = []
+    session = FakeSession([])
+    box.append(session)
+    routes = _password_routes(box, consent=FakeResponse(204, payload=None, text=""))
+    routes.append(("POST", "oidc-consents", FakeResponse(payload={"signature": "sig-2"})))
+    session.routes = routes
+    _client(cloud_api, session, refresh=None).login_with_password("me@example.com", "pw")
+    post = next(c for c in session.calls if c[0] == "POST" and "oidc-consents" in c[1])
+    assert post[2]["params"]["consent"] == "true"
+    cont = next(c for c in session.calls if "/authorize/continue" in c[1])[2]
+    assert cont["params"]["sig"] == "sig-2"

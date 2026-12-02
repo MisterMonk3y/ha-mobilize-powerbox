@@ -265,13 +265,19 @@ async def test_config_flow_with_builtin_keys(hass: HomeAssistant):
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], {"next_step_id": "cloud"}
         )
-        assert result["step_id"] == "cloud_auth"
-        assert "builtin-g" in result["description_placeholders"]["auth_url"]
-        assert "client_id=builtin-c" in result["description_placeholders"]["auth_url"]
+        assert result["type"] is FlowResultType.MENU
+        assert result["menu_options"] == ["cloud_login", "cloud_auth"]
         result = await hass.config_entries.flow.async_configure(
-            result["flow_id"], {"redirect_url": "powerbox:/?code=abc"}
+            result["flow_id"], {"next_step_id": "cloud_login"}
+        )
+        assert result["step_id"] == "cloud_login"
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"email": "me@example.com", "password": "renault-pw"}
         )
     assert result["type"] is FlowResultType.CREATE_ENTRY
+    # Ni l'e-mail ni le mot de passe Renault ID ne sont enregistrés
+    assert "email" not in result["data"]
+    assert "renault-pw" not in str(result["data"])
     assert result["data"] == {
         **LOCAL_DATA,
         **LOGIN_TOKENS,
@@ -297,6 +303,10 @@ async def test_config_flow_without_builtin_keys_asks_for_them(hass: HomeAssistan
                 CONF_CLOUD_CLIENT_ID: "c",
                 CONF_CLOUD_FIREBASE_API_KEY: "f",
             },
+        )
+        assert result["type"] is FlowResultType.MENU
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"next_step_id": "cloud_auth"}
         )
         assert result["step_id"] == "cloud_auth"
         assert "powerbox%3A%2F" in result["description_placeholders"]["auth_url"]
@@ -327,6 +337,10 @@ async def test_options_clearing_key_overrides(hass: HomeAssistant, local_api):
             result["flow_id"], {"next_step_id": "cloud_keys"}
         )
         result = await hass.config_entries.options.async_configure(result["flow_id"], {})
+        assert result["type"] is FlowResultType.MENU
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {"next_step_id": "cloud_auth"}
+        )
         assert result["step_id"] == "cloud_auth"
         assert "builtin-g" in result["description_placeholders"]["auth_url"]
         result = await hass.config_entries.options.async_configure(
@@ -349,3 +363,67 @@ async def test_options_credentials_step_still_works(hass: HomeAssistant, local_a
         result["flow_id"], {"next_step_id": "credentials"}
     )
     assert result["step_id"] == "credentials"
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        ("CloudInvalidCredentials", "cloud_invalid_auth"),
+        ("CloudLoginStepRequired", "cloud_step_required"),
+        ("CloudError", "cloud_connect"),
+    ],
+)
+async def test_config_flow_password_errors(hass: HomeAssistant, error, expected):
+    from custom_components.mobilize_powerbox import cloud_api
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    with patch(
+        "custom_components.mobilize_powerbox.config_flow.validate_connection",
+        return_value=True,
+    ), patch(
+        "custom_components.mobilize_powerbox.config_flow.MobilizeCloudSteps._cloud_login",
+        side_effect=getattr(cloud_api, error)("x"),
+    ):
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], LOCAL_DATA)
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"next_step_id": "cloud"}
+        )
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"next_step_id": "cloud_login"}
+        )
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"email": "me@example.com", "password": "pw"}
+        )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "cloud_login"
+    assert result["errors"] == {"base": expected}
+
+
+async def test_reauth_with_password(hass: HomeAssistant, local_api):
+    entry, _ = await _setup(hass, {**LOCAL_DATA, **CLOUD_DATA}, FakeCloud())
+    new_tokens = {
+        CONF_CLOUD_REFRESH_TOKEN: "refresh-new",
+        CONF_CLOUD_FIREBASE_REFRESH_TOKEN: "fb-new",
+    }
+    with patch(
+        "custom_components.mobilize_powerbox.config_flow.MobilizeCloudSteps._cloud_login",
+        return_value=(new_tokens, ["PBX-1"]),
+    ), patch(
+        "custom_components.mobilize_powerbox.create_cloud_client",
+        return_value=FakeCloud(),
+    ):
+        result = await entry.start_reauth_flow(hass)
+        assert result["type"] is FlowResultType.MENU
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"next_step_id": "cloud_login"}
+        )
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"email": "me@example.com", "password": "pw"}
+        )
+        await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+    assert entry.data[CONF_CLOUD_REFRESH_TOKEN] == "refresh-new"
+    assert entry.data[CONF_CLOUD_FIREBASE_REFRESH_TOKEN] == "fb-new"

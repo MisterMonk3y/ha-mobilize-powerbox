@@ -233,26 +233,29 @@ Le cloud stocke les heures du planning en **UTC** et l'appli ne les recale pas a
 
 Vous pouvez l'ajouter à la création de l'intégration (après la connexion à la borne, choisissez **Ajouter un compte Mobilize**) ou plus tard : **Appareils et Services** → **Mobilize PowerBox** → **Configurer** → **Compte Mobilize : ajouter ou reconnecter**.
 
-La connexion se fait avec votre compte **Renault ID** (celui de l'appli My PowerBox). La page de connexion se termine sur une adresse `powerbox:/?code=…`, normalement destinée à l'appli : le navigateur ne sait pas l'ouvrir et reste sur une page blanche. Il faut donc la récupérer à la main, une seule fois :
+1. Choisissez **E-mail et mot de passe (recommandé)**.
+2. Saisissez l'**e-mail** et le **mot de passe** de votre compte **Renault ID**, ceux de l'appli My PowerBox.
+3. Validez. Si votre compte a plusieurs bornes, choisissez la vôtre.
+
+C'est tout. Le mot de passe sert uniquement à la connexion : il n'est **pas enregistré**. Home Assistant garde ensuite la session et la renouvelle tout seul. Si elle expire un jour, une notification **Réauthentification requise** apparaît : saisissez de nouveau votre mot de passe.
+
+#### Méthode avancée : connexion par navigateur
+
+À utiliser seulement si la connexion par e-mail et mot de passe affiche « Renault ID demande une vérification supplémentaire » (par exemple pour un compte créé avec Google ou Apple, ou si Renault exige un code de validation). Choisissez alors **Connexion par navigateur (avancé)**.
+
+La page de connexion se termine sur une adresse `powerbox:/?code=…`, normalement destinée à l'appli : le navigateur ne sait pas l'ouvrir et reste sur une page blanche. Il faut la récupérer à la main :
 
 1. **Ouvrez le lien de connexion** affiché par Home Assistant dans un nouvel onglet de votre navigateur d'ordinateur (Chrome, Edge ou Firefox).
-2. **Avant de vous connecter**, ouvrez les outils de développement (**F12**) :
-   - onglet **Réseau** (Network) ;
-   - cochez **Conserver le journal** (Preserve log) ;
-   - tapez `continue` dans le filtre.
-3. **Connectez-vous** avec votre e-mail et votre mot de passe Renault ID, puis saisissez le **code de validation** reçu par e-mail si on vous le demande.
-4. La page devient blanche : c'est normal. Dans l'onglet Réseau, cliquez sur la requête **`authorize/continue`** (statut **302**).
-5. Dans **En-têtes** (Headers) → **En-têtes de réponse**, copiez la valeur de **Location**. Elle ressemble à :
-   `powerbox:/?code=st2.s.AtLt…&state=…`
-6. **Collez-la** dans le champ de Home Assistant et validez. Si votre compte a plusieurs bornes, choisissez la vôtre.
+2. **Avant de vous connecter**, ouvrez les outils de développement (**F12**) : onglet **Réseau** (Network), cochez **Conserver le journal** (Preserve log), tapez `continue` dans le filtre.
+3. **Connectez-vous**, puis saisissez le **code de validation** reçu par e-mail si on vous le demande.
+4. La page devient blanche : c'est normal. Cliquez sur la requête **`authorize/continue`** (statut **302**).
+5. Dans **En-têtes** (Headers) → **En-têtes de réponse**, copiez la valeur de **Location** (`powerbox:/?code=st2.s.AtLt…&state=…`).
+6. **Collez-la** dans le champ de Home Assistant et validez.
 
 💡 **Astuces**
 
 - Le lien et le code ne servent **qu'une fois** et expirent vite : en cas d'erreur, Home Assistant affiche un nouveau lien, recommencez à l'étape 1.
 - Si vous êtes déjà connecté à Renault ID dans ce navigateur, la page passe directement à l'étape 4, sans mot de passe.
-- Si la page reste sur « Chargement en cours, veuillez patienter », vérifiez qu'un bloqueur de publicités ne bloque pas la page Renault ID.
-
-Une fois connecté, Home Assistant garde la session et la renouvelle tout seul. Si elle expire un jour, une notification **Réauthentification requise** apparaît : refaites simplement les étapes 1 à 6.
 
 ℹ️ **À noter**
 
@@ -388,18 +391,22 @@ L'API locale de certaines bornes se bloque de temps en temps : la charge continu
 - Après **5 minutes** sans réponse (30 minutes pour la configuration), les capteurs passent **indisponibles** au lieu d'afficher des valeurs figées.
 - Un capteur PowerBox `indisponible` depuis plus de 15 minutes signifie en général qu'il faut **redémarrer la borne**.
 
-### Planning de charge : la page Renault ID reste sur « Chargement en cours »
+### Planning de charge : « E-mail ou mot de passe incorrect »
 
-- Vérifiez qu'un bloqueur de publicités ou de traqueurs ne bloque pas la page Renault ID.
-- Rouvrez le lien de connexion depuis Home Assistant : chaque lien ne sert qu'une fois.
+Vérifiez vos identifiants en vous connectant à l'appli My PowerBox. Le mot de passe est sensible à la casse.
 
-### Planning de charge : « Connexion Renault ID refusée ou code expiré »
+### Planning de charge : « Renault ID demande une vérification supplémentaire »
 
-Le code `powerbox:/?code=…` expire en quelques minutes et ne sert qu'une fois. Home Assistant affiche un nouveau lien : recommencez la [procédure de connexion](#ajouter-le-compte-mobilize) avec celui-ci.
+Renault ID exige une étape que seul un navigateur peut faire (code de validation, nouvelles conditions d'utilisation, compte Google ou Apple…). Connectez-vous une fois dans l'appli My PowerBox puis réessayez, ou utilisez la [connexion par navigateur](#méthode-avancée--connexion-par-navigateur).
 
 ### Planning de charge : « Réauthentification requise »
 
-La session Mobilize a expiré ou a été révoquée. Cliquez sur la notification et refaites la [procédure de connexion](#ajouter-le-compte-mobilize). Les entités locales continuent de fonctionner pendant ce temps.
+La session Mobilize a expiré ou a été révoquée. Cliquez sur la notification et reconnectez-vous avec votre e-mail et votre mot de passe. Les entités locales continuent de fonctionner pendant ce temps.
+
+### Planning de charge : connexion par navigateur bloquée
+
+- Si la page reste sur « Chargement en cours », vérifiez qu'un bloqueur de publicités ne bloque pas la page Renault ID.
+- Le code `powerbox:/?code=…` expire en quelques minutes et ne sert qu'une fois : recommencez avec le nouveau lien affiché par Home Assistant.
 
 ### Planning de charge : le service ne change rien
 
@@ -417,7 +424,7 @@ Vous pouvez reconfigurer l'intégration sans la désinstaller :
 2. Cliquez sur **Mobilize PowerBox Verso**
 3. Cliquez sur **Configurer**, puis choisissez :
    - **Identifiants de la borne** : modifiez le compte, le mot de passe (laisser vide pour le garder) ou l'option SSL ; la connexion est testée avant l'enregistrement
-   - **Compte Mobilize : ajouter ou reconnecter** : connexion Renault ID pour le planning de charge (voir [Planning de Charge](#️-planning-de-charge-compte-mobilize-optionnel))
+   - **Compte Mobilize : ajouter ou reconnecter** : connexion par e-mail et mot de passe Renault ID pour le planning de charge (voir [Planning de Charge](#️-planning-de-charge-compte-mobilize-optionnel))
    - **Clés de l'appli My PowerBox (avancé)** : à utiliser seulement si l'appli a changé ses identifiants
    - **Retirer le compte Mobilize** : l'intégration redevient purement locale ; le planning déjà enregistré continue de s'appliquer
 
@@ -449,7 +456,7 @@ Sans compte Mobilize, **tout reste local** : aucune donnée ne quitte votre rés
 
 ### Cloud Mobilize (uniquement si vous ajoutez un compte Mobilize)
 
-- **Renault ID** : connexion à votre compte, une seule fois
+- **Renault ID** : connexion à votre compte, une seule fois (le mot de passe n'est pas enregistré)
 - **Firebase** (Google) : session de l'appli My PowerBox, renouvelée automatiquement
 - **Lecture du planning** : une fois par heure
 - **Écriture du planning** : uniquement quand vous appelez le service `set_charge_schedule`, et seulement si le planning change
@@ -475,7 +482,7 @@ Les contributions sont les bienvenues ! Consultez [CONTRIBUTING.md](CONTRIBUTING
 Voir [CHANGELOG.md](CHANGELOG.md) pour l'historique complet des versions.
 
 ### v1.8.0 (2026-12-02) - 🗓️ Planning de charge via le compte Mobilize
-- ✅ Compte Mobilize optionnel (connexion Renault ID, réauthentification)
+- ✅ Compte Mobilize optionnel : connexion par e-mail et mot de passe Renault ID, réauthentification
 - ✅ Capteur `sensor.powerbox_charge_schedule`
 - ✅ Service `mobilize_powerbox.set_charge_schedule`, recalé sur l'heure locale
 

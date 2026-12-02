@@ -37,7 +37,7 @@
         }
       },
       "cloud_auth": {
-        "title": "Renault ID sign-in",
+        "title": "Browser sign-in (advanced)",
         "description": "1. Open [this sign-in link]({auth_url}) and sign in with your My PowerBox account.\n2. The page ends on a `powerbox:/?code=…` address the browser cannot open. Copy it from the address bar, or from the developer tools (F12, Network tab, \"Preserve log\"): Location header of the last request.\n3. Paste it below. The link can only be used once.",
         "data": {
           "redirect_url": "powerbox:/?code=… URL"
@@ -48,6 +48,22 @@
         "data": {
           "cloud_charge_point_id": "Charger"
         }
+      },
+      "cloud": {
+        "title": "Mobilize account sign-in",
+        "description": "Choose how to sign in to your Renault ID account (the My PowerBox app account).",
+        "menu_options": {
+          "cloud_login": "Email and password (recommended)",
+          "cloud_auth": "Browser sign-in (advanced)"
+        }
+      },
+      "cloud_login": {
+        "title": "Renault ID account",
+        "description": "Enter the email and password of the My PowerBox app. The password is only used to sign in: it is not stored.",
+        "data": {
+          "email": "Email",
+          "password": "Password"
+        }
       }
     },
     "error": {
@@ -57,7 +73,9 @@
       "unknown": "Unexpected error during connection.",
       "cloud_auth": "Renault ID sign-in refused or code expired. Try again with the new link.",
       "cloud_connect": "Mobilize cloud unreachable. Try again later.",
-      "cloud_no_charge_point": "No charger is linked to this Mobilize account."
+      "cloud_no_charge_point": "No charger is linked to this Mobilize account.",
+      "cloud_invalid_auth": "Incorrect email or password.",
+      "cloud_step_required": "Renault ID asks for an extra verification. Sign in once in the My PowerBox app or on the Renault ID website, then try again, or use \"Browser sign-in (advanced)\"."
     },
     "abort": {
       "already_configured": "This PowerBox is already configured",
@@ -97,7 +115,7 @@
         }
       },
       "cloud_auth": {
-        "title": "Renault ID sign-in",
+        "title": "Browser sign-in (advanced)",
         "description": "1. Open [this sign-in link]({auth_url}) and sign in with your My PowerBox account.\n2. The page ends on a `powerbox:/?code=…` address the browser cannot open. Copy it from the address bar, or from the developer tools (F12, Network tab, \"Preserve log\"): Location header of the last request.\n3. Paste it below. The link can only be used once.",
         "data": {
           "redirect_url": "powerbox:/?code=… URL"
@@ -112,6 +130,22 @@
       "cloud_remove": {
         "title": "Remove the Mobilize account",
         "description": "Home Assistant will no longer read or change the charge schedule. The schedule already stored in the cloud keeps applying."
+      },
+      "cloud": {
+        "title": "Mobilize account sign-in",
+        "description": "Choose how to sign in to your Renault ID account (the My PowerBox app account).",
+        "menu_options": {
+          "cloud_login": "Email and password (recommended)",
+          "cloud_auth": "Browser sign-in (advanced)"
+        }
+      },
+      "cloud_login": {
+        "title": "Renault ID account",
+        "description": "Enter the email and password of the My PowerBox app. The password is only used to sign in: it is not stored.",
+        "data": {
+          "email": "Email",
+          "password": "Password"
+        }
       }
     },
     "error": {
@@ -121,7 +155,9 @@
       "unknown": "Unexpected error during connection.",
       "cloud_auth": "Renault ID sign-in refused or code expired. Try again with the new link.",
       "cloud_connect": "Mobilize cloud unreachable. Try again later.",
-      "cloud_no_charge_point": "No charger is linked to this Mobilize account."
+      "cloud_no_charge_point": "No charger is linked to this Mobilize account.",
+      "cloud_invalid_auth": "Incorrect email or password.",
+      "cloud_step_required": "Renault ID asks for an extra verification. Sign in once in the My PowerBox app or on the Renault ID website, then try again, or use \"Browser sign-in (advanced)\"."
     }
   },
   "services": {
