@@ -324,8 +324,9 @@ async def test_options_clearing_key_overrides(hass: HomeAssistant, local_api):
         CONF_CLOUD_REFRESH_TOKEN: "refresh-new",
         CONF_CLOUD_FIREBASE_REFRESH_TOKEN: "fb-new",
     }
-    p1, p2, p3 = _flow_patches((new_tokens, ["PBX-1"]))
-    with p1, p2, p3, patch.multiple(CLOUD_API, **BUILTIN_KEYS), patch(
+    # Sans remplacer async_setup_entry : le rechargement réel doit fonctionner
+    p1, _, p3 = _flow_patches((new_tokens, ["PBX-1"]))
+    with p1, p3, patch.multiple(CLOUD_API, **BUILTIN_KEYS), patch(
         "custom_components.mobilize_powerbox.create_cloud_client",
         return_value=FakeCloud(),
     ):
@@ -352,6 +353,10 @@ async def test_options_clearing_key_overrides(hass: HomeAssistant, local_api):
     assert entry.data[CONF_CLOUD_REFRESH_TOKEN] == "refresh-new"
     assert entry.data[CONF_CLOUD_FIREBASE_REFRESH_TOKEN] == "fb-new"
     assert entry.data[CONF_CLOUD_CHARGE_POINT_ID] == "PBX-1"
+    # Le rechargement après l'ajout du compte laisse l'intégration fonctionnelle
+    assert entry.state is config_entries.ConfigEntryState.LOADED
+    assert hass.states.get("sensor.powerbox_courant").state != "unavailable"
+    assert hass.states.get("sensor.powerbox_charge_schedule").state != "unavailable"
 
 
 async def test_options_credentials_step_still_works(hass: HomeAssistant, local_api):

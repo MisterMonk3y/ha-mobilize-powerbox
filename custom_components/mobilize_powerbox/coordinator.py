@@ -10,6 +10,7 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
@@ -250,7 +251,12 @@ class PowerBoxRealtimeCoordinator(DataUpdateCoordinator):
 
     data: PowerBoxData
 
-    def __init__(self, hass: HomeAssistant, api_client: PowerBoxAPIClient) -> None:
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        api_client: PowerBoxAPIClient,
+        config_entry: ConfigEntry | None = None,
+    ) -> None:
         """Initialisation du coordinateur temps réel."""
         self.api_client = api_client
         self._last_successful_data = None
@@ -261,6 +267,7 @@ class PowerBoxRealtimeCoordinator(DataUpdateCoordinator):
         super().__init__(
             hass,
             _LOGGER,
+            config_entry=config_entry,
             name="Mobilize PowerBox Realtime",
             update_method=self.async_update_data,
             update_interval=SCAN_INTERVAL_REALTIME,
@@ -445,7 +452,12 @@ class PowerBoxConfigCoordinator(DataUpdateCoordinator):
 
     data: PowerBoxData
 
-    def __init__(self, hass: HomeAssistant, api_client: PowerBoxAPIClient) -> None:
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        api_client: PowerBoxAPIClient,
+        config_entry: ConfigEntry | None = None,
+    ) -> None:
         """Initialisation du coordinateur de configuration."""
         self.api_client = api_client
         self._last_successful_data = None
@@ -455,6 +467,7 @@ class PowerBoxConfigCoordinator(DataUpdateCoordinator):
         super().__init__(
             hass,
             _LOGGER,
+            config_entry=config_entry,
             name="Mobilize PowerBox Config",
             update_method=self.async_update_data,
             update_interval=SCAN_INTERVAL_CONFIG,
@@ -520,7 +533,12 @@ class PowerBoxStatusCoordinator(DataUpdateCoordinator):
 
     data: PowerBoxData
 
-    def __init__(self, hass: HomeAssistant, api_client: PowerBoxAPIClient) -> None:
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        api_client: PowerBoxAPIClient,
+        config_entry: ConfigEntry | None = None,
+    ) -> None:
         """Initialisation du coordinateur de statut."""
         self.api_client = api_client
         self._last_successful_data = None
@@ -529,6 +547,7 @@ class PowerBoxStatusCoordinator(DataUpdateCoordinator):
         super().__init__(
             hass,
             _LOGGER,
+            config_entry=config_entry,
             name="Mobilize PowerBox Status",
             update_method=self.async_update_data,
             update_interval=SCAN_INTERVAL_STATUS,

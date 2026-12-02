@@ -143,9 +143,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     api_client = PowerBoxAPIClient(base_url, username, password, verify_ssl)
     
     # Créer les coordinateurs (temps réel + configuration + statut)
-    coordinator_realtime = PowerBoxRealtimeCoordinator(hass, api_client)
-    coordinator_config = PowerBoxConfigCoordinator(hass, api_client)
-    coordinator_status = PowerBoxStatusCoordinator(hass, api_client)
+    coordinator_realtime = PowerBoxRealtimeCoordinator(hass, api_client, entry)
+    coordinator_config = PowerBoxConfigCoordinator(hass, api_client, entry)
+    coordinator_status = PowerBoxStatusCoordinator(hass, api_client, entry)
     
     # Faire les premières mises à jour
     await coordinator_realtime.async_config_entry_first_refresh()
@@ -180,7 +180,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if has_cloud(entry):
         cloud_client = create_cloud_client(hass, entry)
         coordinator_cloud = PowerBoxCloudCoordinator(
-            hass, cloud_client, entry.data[CONF_CLOUD_CHARGE_POINT_ID]
+            hass, cloud_client, entry.data[CONF_CLOUD_CHARGE_POINT_ID], entry
         )
         await coordinator_cloud.async_refresh()
         hass.data[DOMAIN][entry.entry_id][DATA_CLOUD_COORDINATOR] = coordinator_cloud
@@ -225,5 +225,5 @@ async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     entry_data = hass.data.get(DOMAIN, {}).get(entry.entry_id)
     if entry_data and entry_data.get(DATA_CONFIG_SNAPSHOT) == _config_snapshot(entry):
         return
-    await async_unload_entry(hass, entry)
-    await async_setup_entry(hass, entry)
+    # Rechargement par Home Assistant (contexte de l'entrée, états cohérents)
+    await hass.config_entries.async_reload(entry.entry_id)

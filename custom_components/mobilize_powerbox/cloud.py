@@ -76,7 +76,11 @@ class PowerBoxCloudCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Lit le planning de charge dans le cloud Mobilize (1 h)."""
 
     def __init__(
-        self, hass: HomeAssistant, client: MobilizeCloudClient, charge_point_id: str
+        self,
+        hass: HomeAssistant,
+        client: MobilizeCloudClient,
+        charge_point_id: str,
+        config_entry: ConfigEntry | None = None,
     ) -> None:
         self.client = client
         self.charge_point_id = charge_point_id
@@ -84,6 +88,7 @@ class PowerBoxCloudCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         super().__init__(
             hass,
             _LOGGER,
+            config_entry=config_entry,
             name="Mobilize PowerBox Cloud",
             update_interval=SCAN_INTERVAL_CLOUD,
         )

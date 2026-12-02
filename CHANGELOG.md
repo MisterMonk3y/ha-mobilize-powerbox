@@ -26,6 +26,9 @@ L'API locale de la borne n'expose pas le planning de charge : il est enregistré
 - Diagnostics : jetons, clés et identifiant de borne du compte Mobilize masqués
 - Tests automatisés : conversion UTC et heure d'été, client cloud, parcours de configuration
 
+### 🔧 Corrigé
+- Après une modification dans **Configurer** (identifiants ou compte Mobilize), l'intégration ne se rechargeait pas sur les versions récentes de Home Assistant : toutes les entités restaient indisponibles jusqu'au redémarrage
+
 ### 📚 Documentation
 - README : section « Planning de Charge » (connexion, capteur, service, exemple d'automatisation) et dépannage
 - README lisible dans HACS : les encadrés GitHub (`> [!NOTE]`), mal affichés par HACS, sont remplacés par du Markdown simple
