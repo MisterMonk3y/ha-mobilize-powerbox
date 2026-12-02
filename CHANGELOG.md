@@ -10,12 +10,27 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 ## [1.8.0] - 2026-12-02
 
 ### ✨ Nouveau : planning de charge via le compte Mobilize (optionnel)
-- Étape optionnelle **Compte Mobilize** dans la configuration et dans les options (ajout, reconnexion, retrait), avec réauthentification quand la session Renault ID expire
-- Les identifiants publics de l'appli My PowerBox sont fournis par l'intégration ; ils restent remplaçables dans les options (avancé)
-- **PowerBox Planning de charge** (`sensor.powerbox_charge_schedule`) : plages du cloud en heure locale, en UTC et valeur brute en attributs
-- Service **`mobilize_powerbox.set_charge_schedule`** : plages en heure locale Europe/Paris converties en UTC avec le décalage du jour, écriture seulement si le planning diffère, relecture de vérification
-- Diagnostics : clés, jetons et identifiant de borne du cloud masqués
-- Une entrée sans compte Mobilize se comporte comme avant ; le menu des options sépare désormais « Identifiants de la borne » et « Compte Mobilize »
+
+L'API locale de la borne n'expose pas le planning de charge : il est enregistré dans le cloud Mobilize de l'appli My PowerBox. Cette version permet, en option, de le lire et de le modifier depuis Home Assistant.
+
+- Étape optionnelle **Compte Mobilize** à la création de l'intégration et dans les options : connexion Renault ID (y compris le code de validation par e-mail), reconnexion, retrait
+- Session conservée et renouvelée automatiquement ; si elle expire, Home Assistant lance la **réauthentification**
+- Identifiants publics de l'appli My PowerBox fournis par l'intégration, remplaçables dans les options (« Clés de l'appli My PowerBox (avancé) »)
+- **PowerBox Planning de charge** (`sensor.powerbox_charge_schedule`) : plages en heure locale ; attributs `slots`, `slots_utc`, `smart_charge`, `soc_min_level`, `eco_mode_dates` ; lecture toutes les heures
+- Service **`mobilize_powerbox.set_charge_schedule`** : plages en heure locale (Europe/Paris) converties en UTC avec le décalage du jour, ce qui corrige le décalage d'une heure que l'appli laisse au changement d'heure ; écriture seulement si le planning diffère, puis relecture de vérification ; refus des plages mal formées ou qui se chevauchent
+
+### ⚡ Amélioré
+- Le menu **Configurer** propose désormais « Identifiants de la borne », « Compte Mobilize », « Clés de l'appli (avancé) » et « Retirer le compte Mobilize »
+- Diagnostics : jetons, clés et identifiant de borne du compte Mobilize masqués
+- Tests automatisés : conversion UTC et heure d'été, client cloud, parcours de configuration
+
+### 📚 Documentation
+- README : section « Planning de Charge » avec la procédure de connexion pas à pas, dépannage et exemple d'automatisation
+- README lisible dans HACS : les encadrés GitHub (`> [!NOTE]`), mal affichés par HACS, sont remplacés par du Markdown simple
+
+### ⚠️ Compatibilité
+- Une entrée sans compte Mobilize fonctionne comme avant, en local uniquement
+- La partie cloud repose sur l'API non officielle de l'appli My PowerBox : une mise à jour de l'appli peut la casser, sans effet sur les entités locales
 
 ---
 

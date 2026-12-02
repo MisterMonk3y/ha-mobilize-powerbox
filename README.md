@@ -9,21 +9,21 @@
 [![License](https://img.shields.io/github/license/MisterMonk3y/ha-mobilize-powerbox.svg?style=for-the-badge&color=green)](LICENSE)
 [![GitHub Activity](https://img.shields.io/github/commit-activity/m/MisterMonk3y/ha-mobilize-powerbox.svg?style=for-the-badge)](https://github.com/MisterMonk3y/ha-mobilize-powerbox/commits/main)
 
-> [!NOTE]
-> ## À Propos de cette Intégration
-> Cette intégration **officieuse** permet de suivre votre borne de recharge **Mobilize PowerBox** dans Home Assistant.
->
-> **Compatible avec :** PowerBox Verso, PowerBox Uno
->
-> **Type d'intégration :** Polling local. Le compte Mobilize (cloud) est **optionnel**, uniquement pour le planning de charge
+## ℹ️ À Propos de cette Intégration
 
-> [!WARNING]
-> ## Avertissement Général
-> **Cette intégration n'est pas officiellement supportée par Mobilize/Renault**, et son utilisation pourrait avoir des conséquences inattendues.
->
-> Veuillez noter que je développe cette intégration du mieux que je peux, mais **je ne peux donner aucune garantie**. Utilisez cette intégration **à vos propres risques** !
->
-> _Je ne suis en aucun cas affilié à Mobilize ou Renault Group._
+Cette intégration **officieuse** permet de suivre votre borne de recharge **Mobilize PowerBox** dans Home Assistant.
+
+**Compatible avec :** PowerBox Verso, PowerBox Uno
+
+**Type d'intégration :** Polling local. Le compte Mobilize (cloud) est **optionnel**, uniquement pour le planning de charge
+
+## ⚠️ Avertissement Général
+
+**Cette intégration n'est pas officiellement supportée par Mobilize/Renault**, et son utilisation pourrait avoir des conséquences inattendues.
+
+Veuillez noter que je développe cette intégration du mieux que je peux, mais **je ne peux donner aucune garantie**. Utilisez cette intégration **à vos propres risques** !
+
+_Je ne suis en aucun cas affilié à Mobilize ou Renault Group._
 
 ## 🎉 Fonctionnalités
 
@@ -70,11 +70,10 @@
 
 ## 📦 Installation
 
-> [!TIP]
-> ### Installation Rapide via HACS
-> Cliquez sur le bouton ci-dessous pour ajouter automatiquement le dépôt dans HACS :
->
-> [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=MisterMonk3y&repository=ha-mobilize-powerbox&category=integration)
+### Installation Rapide via HACS
+Cliquez sur le bouton ci-dessous pour ajouter automatiquement le dépôt dans HACS :
+
+[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=MisterMonk3y&repository=ha-mobilize-powerbox&category=integration)
 
 ### Méthode 1 : HACS (Recommandée)
 
@@ -96,11 +95,10 @@
 
 ## ⚙️ Configuration
 
-> [!IMPORTANT]
-> ### Configuration Rapide
-> Cliquez sur le bouton ci-dessous pour démarrer la configuration automatiquement :
->
-> [![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=mobilize_powerbox)
+### Configuration Rapide
+Cliquez sur le bouton ci-dessous pour démarrer la configuration automatiquement :
+
+[![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=mobilize_powerbox)
 
 ### Configuration Manuelle
 
@@ -120,21 +118,20 @@
 5. Cliquez sur **Soumettre**
 6. Choisissez **Terminer sans compte Mobilize**, ou **Ajouter un compte Mobilize** pour gérer le planning de charge (voir [Planning de Charge](#️-planning-de-charge-compte-mobilize-optionnel))
 
-> [!TIP]
-> ### 🔍 Comment Trouver l'Adresse IP de votre PowerBox ?
->
-> **Méthode 1 : Via votre Box Internet** (recommandé)
-> 1. Connectez-vous à votre box (Freebox, Livebox, etc.)
-> 2. Allez dans "Équipements" ou "Périphériques réseau"
-> 3. Cherchez "PowerBox", "Mobilize" ou "IoTecha"
-> 4. Notez l'adresse IP (ex: `192.168.1.50`)
->
-> **Méthode 2 : Scanner réseau**
-> - Utilisez **Fing** (Android/iOS) ou **Advanced IP Scanner** (Windows)
-> - Scannez votre réseau local
-> - Cherchez un appareil "IoTecha" ou "PowerBox"
->
-> 💡 **L'IP commence généralement par** : `192.168.0.x` ou `192.168.1.x`
+### 🔍 Comment Trouver l'Adresse IP de votre PowerBox ?
+
+**Méthode 1 : Via votre Box Internet** (recommandé)
+1. Connectez-vous à votre box (Freebox, Livebox, etc.)
+2. Allez dans "Équipements" ou "Périphériques réseau"
+3. Cherchez "PowerBox", "Mobilize" ou "IoTecha"
+4. Notez l'adresse IP (ex: `192.168.1.50`)
+
+**Méthode 2 : Scanner réseau**
+- Utilisez **Fing** (Android/iOS) ou **Advanced IP Scanner** (Windows)
+- Scannez votre réseau local
+- Cherchez un appareil "IoTecha" ou "PowerBox"
+
+💡 **L'IP commence généralement par** : `192.168.0.x` ou `192.168.1.x`
 
 ---
 
@@ -190,32 +187,31 @@ L'intégration crée automatiquement **36 entités**, plus le capteur de plannin
 
 ---
 
-> [!NOTE]
-> ## 🔋 Tableau de Bord Énergétique
->
-> Le capteur **`sensor.powerbox_energie_totale`** est **100% compatible** avec le tableau de bord énergétique de Home Assistant !
->
-> Le capteur **`sensor.powerbox_energie_injectee_totale`** peut être utilisé comme source d'énergie **retournée au réseau** (V2G / surplus).
->
-> ### Configuration Rapide
->
-> [![Open your Home Assistant instance and show your energy configuration panel.](https://my.home-assistant.io/badges/config_energy.svg)](https://my.home-assistant.io/redirect/config_energy/)
->
-> ### Configuration Manuelle
->
-> 1. **Configuration** → **Tableaux de bord** → **Énergie**
-> 2. Cliquez sur **Ajouter une consommation**
-> 3. Section **"Consommation individuelle de l'appareil"**
-> 4. Sélectionnez : **`sensor.powerbox_energie_totale`**
-> 5. **Enregistrer**
->
-> Home Assistant calculera automatiquement :
-> - ✅ Consommation journalière / mensuelle / annuelle
-> - ✅ Graphiques d'évolution temporelle
-> - ✅ Coûts énergétiques (si tarif configuré)
-> - ✅ Comparaisons périodiques
->
-> 💡 **Le capteur utilise le type `total_increasing`** - Home Assistant gère automatiquement les différences pour calculer les consommations périodiques.
+## 🔋 Tableau de Bord Énergétique
+
+Le capteur **`sensor.powerbox_energie_totale`** est **100% compatible** avec le tableau de bord énergétique de Home Assistant !
+
+Le capteur **`sensor.powerbox_energie_injectee_totale`** peut être utilisé comme source d'énergie **retournée au réseau** (V2G / surplus).
+
+### Configuration Rapide
+
+[![Open your Home Assistant instance and show your energy configuration panel.](https://my.home-assistant.io/badges/config_energy.svg)](https://my.home-assistant.io/redirect/config_energy/)
+
+### Configuration Manuelle
+
+1. **Configuration** → **Tableaux de bord** → **Énergie**
+2. Cliquez sur **Ajouter une consommation**
+3. Section **"Consommation individuelle de l'appareil"**
+4. Sélectionnez : **`sensor.powerbox_energie_totale`**
+5. **Enregistrer**
+
+Home Assistant calculera automatiquement :
+- ✅ Consommation journalière / mensuelle / annuelle
+- ✅ Graphiques d'évolution temporelle
+- ✅ Coûts énergétiques (si tarif configuré)
+- ✅ Comparaisons périodiques
+
+💡 **Le capteur utilise le type `total_increasing`** - Home Assistant gère automatiquement les différences pour calculer les consommations périodiques.
 
 ---
 
@@ -225,9 +221,9 @@ L'API locale de la borne n'expose pas le planning de charge : il est enregistré
 
 Sans compte Mobilize, l'intégration fonctionne exactement comme avant, en local uniquement.
 
-> [!WARNING]
-> ### API cloud non officielle
-> Cette partie repose sur l'API de l'appli My PowerBox, observée et non documentée par Mobilize. Une mise à jour de l'appli peut la casser : le planning déjà enregistré continue alors de s'appliquer, et les entités locales ne sont pas touchées. Utilisez-la avec **votre propre compte**, pour un usage personnel.
+### ⚠️ API cloud non officielle
+
+Cette partie repose sur l'API de l'appli My PowerBox, observée et non documentée par Mobilize. Une mise à jour de l'appli peut la casser : le planning déjà enregistré continue alors de s'appliquer, et les entités locales ne sont pas touchées. Utilisez-la avec **votre propre compte**, pour un usage personnel.
 
 ### Pourquoi c'est utile
 
@@ -250,15 +246,17 @@ La connexion se fait avec votre compte **Renault ID** (celui de l'appli My Power
    `powerbox:/?code=st2.s.AtLt…&state=…`
 6. **Collez-la** dans le champ de Home Assistant et validez. Si votre compte a plusieurs bornes, choisissez la vôtre.
 
-> [!TIP]
-> - Le lien et le code ne servent **qu'une fois** et expirent vite : en cas d'erreur, Home Assistant affiche un nouveau lien, recommencez à l'étape 1.
-> - Si vous êtes déjà connecté à Renault ID dans ce navigateur, la page passe directement à l'étape 4, sans mot de passe.
-> - Si la page reste sur « Chargement en cours, veuillez patienter », vérifiez qu'un bloqueur de publicités ne bloque pas la page Renault ID.
+💡 **Astuces**
+
+- Le lien et le code ne servent **qu'une fois** et expirent vite : en cas d'erreur, Home Assistant affiche un nouveau lien, recommencez à l'étape 1.
+- Si vous êtes déjà connecté à Renault ID dans ce navigateur, la page passe directement à l'étape 4, sans mot de passe.
+- Si la page reste sur « Chargement en cours, veuillez patienter », vérifiez qu'un bloqueur de publicités ne bloque pas la page Renault ID.
 
 Une fois connecté, Home Assistant garde la session et la renouvelle tout seul. Si elle expire un jour, une notification **Réauthentification requise** apparaît : refaites simplement les étapes 1 à 6.
 
-> [!NOTE]
-> L'intégration fournit les identifiants publics de l'appli My PowerBox (les mêmes pour tous les utilisateurs, inutiles sans votre compte). Si l'appli les change, **Configurer** → **Clés de l'appli My PowerBox (avancé)** permet de les remplacer sans attendre une mise à jour. Laissez ces champs vides dans le cas normal.
+ℹ️ **À noter**
+
+L'intégration fournit les identifiants publics de l'appli My PowerBox (les mêmes pour tous les utilisateurs, inutiles sans votre compte). Si l'appli les change, **Configurer** → **Clés de l'appli My PowerBox (avancé)** permet de les remplacer sans attendre une mise à jour. Laissez ces champs vides dans le cas normal.
 
 ### Capteur
 
@@ -376,21 +374,36 @@ C'est normal si **aucune voiture n'est en charge**. Les valeurs s'actualiseront 
 - Vérifiez l'adresse IP de la borne
 - Testez : `ping 192.168.0.40`
 - Assurez-vous que "Vérifier SSL" est décoché
-- Utilisez le script de diagnostic : `python test_connectivity.py`
 
 ### Erreur "Invalid credentials"
 
 - Vérifiez le mot de passe (sensible à la casse)
 - Nom d'utilisateur par défaut : `installer`
 
-### Problèmes de connexion / Déconnexions
+### Capteurs indisponibles / interface web de la borne bloquée
 
-L'intégration gère automatiquement les erreurs temporaires :
-- Retry automatique (3 tentatives)
-- Conservation des dernières valeurs
-- Adaptation de la fréquence en cas de problème
+L'API locale de certaines bornes se bloque de temps en temps : la charge continue, mais l'interface web ne répond plus jusqu'au redémarrage de la borne.
 
-Si la PowerBox est instable, l'intervalle de mise à jour augmente automatiquement pour réduire la charge.
+- L'intégration réessaie automatiquement et ralentit ses requêtes si la borne est instable.
+- Après **5 minutes** sans réponse (30 minutes pour la configuration), les capteurs passent **indisponibles** au lieu d'afficher des valeurs figées.
+- Un capteur PowerBox `indisponible` depuis plus de 15 minutes signifie en général qu'il faut **redémarrer la borne**.
+
+### Planning de charge : la page Renault ID reste sur « Chargement en cours »
+
+- Vérifiez qu'un bloqueur de publicités ou de traqueurs ne bloque pas la page Renault ID.
+- Rouvrez le lien de connexion depuis Home Assistant : chaque lien ne sert qu'une fois.
+
+### Planning de charge : « Connexion Renault ID refusée ou code expiré »
+
+Le code `powerbox:/?code=…` expire en quelques minutes et ne sert qu'une fois. Home Assistant affiche un nouveau lien : recommencez la [procédure de connexion](#ajouter-le-compte-mobilize) avec celui-ci.
+
+### Planning de charge : « Réauthentification requise »
+
+La session Mobilize a expiré ou a été révoquée. Cliquez sur la notification et refaites la [procédure de connexion](#ajouter-le-compte-mobilize). Les entités locales continuent de fonctionner pendant ce temps.
+
+### Planning de charge : le service ne change rien
+
+Le service renvoie `written: false` quand le cloud a déjà ce planning : c'est normal. Dans l'appli My PowerBox, fermez et rouvrez l'écran des programmes pour voir un changement fait depuis Home Assistant.
 
 ---
 
@@ -423,17 +436,25 @@ Ces diagnostics sont utiles pour signaler un problème sur GitHub.
 
 ---
 
-> [!NOTE]
-> ## 🌐 API Utilisée
->
-> Cette intégration utilise l'**API REST locale** de la PowerBox :
-> - `POST /v1.0/auth` - Authentification JWT
-> - `GET /v1.0/meters` - Mesures temps réel (4 compteurs)
-> - `GET /v1.0/configs` - Configuration système
->
-> **✅ Aucune connexion cloud** - Tout fonctionne en **100% local** !  
-> **✅ Aucune donnée envoyée** à Mobilize ou des tiers  
-> **✅ Contrôle total** de vos données
+## 🌐 API Utilisée
+
+### API locale de la PowerBox (toutes les mesures)
+
+- `POST /v1.0/auth` - Authentification JWT
+- `GET /v1.0/meters` - Mesures temps réel (compteurs)
+- `GET /v1.0/configs` - Configuration système
+- `GET /v1.0/status/chargingmodule`, `/status/custominfo`, `/status/sys_state` - État de la borne, du câble et santé système
+
+Sans compte Mobilize, **tout reste local** : aucune donnée ne quitte votre réseau.
+
+### Cloud Mobilize (uniquement si vous ajoutez un compte Mobilize)
+
+- **Renault ID** : connexion à votre compte, une seule fois
+- **Firebase** (Google) : session de l'appli My PowerBox, renouvelée automatiquement
+- **Lecture du planning** : une fois par heure
+- **Écriture du planning** : uniquement quand vous appelez le service `set_charge_schedule`, et seulement si le planning change
+
+Ce sont les mêmes services que ceux utilisés par l'appli My PowerBox.
 
 ---
 
@@ -453,36 +474,23 @@ Les contributions sont les bienvenues ! Consultez [CONTRIBUTING.md](CONTRIBUTING
 
 Voir [CHANGELOG.md](CHANGELOG.md) pour l'historique complet des versions.
 
-### v1.4.0 (2026-09-28) - ✨ Capteurs étendus
-- ✅ +11 capteurs (réactive, apparente, cos φ, énergie injectée, V2G, profil réseau…)
-- ✅ Diagnostics HA corrigés
-- ✅ 24 capteurs au total
+### v1.8.0 (2026-12-02) - 🗓️ Planning de charge via le compte Mobilize
+- ✅ Compte Mobilize optionnel (connexion Renault ID, réauthentification)
+- ✅ Capteur `sensor.powerbox_charge_schedule`
+- ✅ Service `mobilize_powerbox.set_charge_schedule`, recalé sur l'heure locale
 
-### v1.3.0 (2026-02-18) - 🔧 Stabilité et Résilience
-- ✅ Intervalles optimisés (30s au lieu de 10s) - Réduction de 66% de la charge
-- ✅ Retry automatique avec backoff progressif (3 tentatives)
-- ✅ Conservation des dernières valeurs en cas d'erreur temporaire
-- ✅ Adaptation dynamique : mode dégradé automatique si problèmes répétés
-- ✅ Timeout augmenté à 20 secondes (plus tolérant)
-- ✅ Gestion améliorée des ConnectionResetError
-- ✅ Logs plus détaillés pour diagnostic
-- ✅ Fermeture propre des sessions HTTP
+### v1.7.0 (2026-11-02) - 🛡️ Blocages de l'API et connexion unique
+- ✅ Capteurs indisponibles après 5 minutes sans réponse au lieu de valeurs figées
+- ✅ Une seule connexion HTTPS pour tous les endpoints
+- ✅ Mémoire disponible et charge CPU de la borne (diagnostic)
 
-### v1.2.0 (2026-01-14) - 🏗️ Refactoring Architecture
-- ✅ Architecture refactorisée selon les standards Home Assistant
-- ✅ Nouveau fichier `coordinator.py` avec coordinateurs séparés
-- ✅ Pattern `CoordinatorEntity` standard
-- ✅ Logs professionnels structurés
-- ✅ Code plus maintenable et modulaire
+### v1.6.0 (2026-11-02) - 🏠 Puissance active du foyer
+- ✅ Capteur pour le tableau de bord Énergie
+- ✅ Bouton **Configurer** corrigé
 
-### v1.1.0 (2026-01-14) - 🎉 Première Release Officielle
-- ✅ Configuration via interface graphique (Config Flow)
-- ✅ Support multilingue (FR/EN)
-- ✅ Prêt pour HACS
-- ✅ 13 capteurs (mesures temps réel, TiC, configuration)
-- ✅ Aucun identifiant en clair
-- ✅ API locale uniquement (aucune connexion cloud)
-- ✅ Compatible tableau de bord énergétique
+### v1.5.0 / v1.5.1 (2026-10-28) - 🔌 État de la borne et du branchement
+- ✅ Câble branché, véhicule connecté, en charge, prise verrouillée, état de charge…
+- ✅ Mode SiteConsumption (pince) pris en charge
 
 ---
 
