@@ -122,3 +122,28 @@ TIMEOUT_API = 10
 # Retry
 MAX_RETRIES = 3
 RETRY_DELAY = 5  # secondes
+
+# Compte Mobilize (cloud, optionnel) : planning de charge
+CONF_CLOUD_GIGYA_API_KEY = "cloud_gigya_api_key"
+CONF_CLOUD_CLIENT_ID = "cloud_oidc_client_id"
+CONF_CLOUD_FIREBASE_API_KEY = "cloud_firebase_api_key"
+CONF_CLOUD_REFRESH_TOKEN = "cloud_refresh_token"
+CONF_CLOUD_CHARGE_POINT_ID = "cloud_charge_point_id"
+CONF_CLOUD_FIREBASE_REFRESH_TOKEN = "cloud_firebase_refresh_token"
+CONF_CLOUD_KEYS = (
+    CONF_CLOUD_GIGYA_API_KEY,
+    CONF_CLOUD_CLIENT_ID,
+    CONF_CLOUD_FIREBASE_API_KEY,
+)
+CONF_CLOUD_ALL = CONF_CLOUD_KEYS + (
+    CONF_CLOUD_REFRESH_TOKEN,
+    CONF_CLOUD_CHARGE_POINT_ID,
+    CONF_CLOUD_FIREBASE_REFRESH_TOKEN,
+)
+DATA_CLOUD_COORDINATOR = "coordinator_cloud"
+DATA_CONFIG_SNAPSHOT = "config_snapshot"
+CLOUD_TIMEZONE = "Europe/Paris"
+
+SERVICE_SET_CHARGE_SCHEDULE = "set_charge_schedule"
+ATTR_DEVICE_ID = "device_id"
+ATTR_SLOTS = "slots"

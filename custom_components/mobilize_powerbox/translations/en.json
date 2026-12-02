@@ -18,21 +18,64 @@
           "name": "Custom name for your charging station in Home Assistant",
           "verify_ssl": "Leave unchecked for self-signed certificates"
         }
+      },
+      "cloud_choice": {
+        "title": "Mobilize account (optional)",
+        "description": "The charger connection works. You can also add your Mobilize account (My PowerBox app) to read and change the charge schedule from Home Assistant. This is optional and can be done later from the options.",
+        "menu_options": {
+          "finish": "Finish without a Mobilize account",
+          "cloud": "Add a Mobilize account"
+        }
+      },
+      "cloud_keys": {
+        "title": "My PowerBox app keys",
+        "description": "Usually not needed: the integration ships the My PowerBox app keys. Fill these fields only if the app changed its keys; leave them empty to go back to the integration's keys.",
+        "data": {
+          "cloud_gigya_api_key": "Gigya API key",
+          "cloud_oidc_client_id": "OIDC client_id",
+          "cloud_firebase_api_key": "Firebase API key"
+        }
+      },
+      "cloud_auth": {
+        "title": "Renault ID sign-in",
+        "description": "1. Open [this sign-in link]({auth_url}) and sign in with your My PowerBox account.\n2. The page ends on a `powerbox:/?code=…` address the browser cannot open. Copy it from the address bar, or from the developer tools (F12, Network tab, \"Preserve log\"): Location header of the last request.\n3. Paste it below. The link can only be used once.",
+        "data": {
+          "redirect_url": "powerbox:/?code=… URL"
+        }
+      },
+      "cloud_charge_point": {
+        "title": "Charger selection",
+        "data": {
+          "cloud_charge_point_id": "Charger"
+        }
       }
     },
     "error": {
       "cannot_connect": "Cannot connect to PowerBox. Check the IP address.",
       "invalid_auth": "Invalid credentials. Check your username and password.",
       "timeout": "Connection timeout. PowerBox is not responding.",
-      "unknown": "Unexpected error during connection."
+      "unknown": "Unexpected error during connection.",
+      "cloud_auth": "Renault ID sign-in refused or code expired. Try again with the new link.",
+      "cloud_connect": "Mobilize cloud unreachable. Try again later.",
+      "cloud_no_charge_point": "No charger is linked to this Mobilize account."
     },
     "abort": {
-      "already_configured": "This PowerBox is already configured"
+      "already_configured": "This PowerBox is already configured",
+      "reauth_successful": "Mobilize account reconnected"
     }
   },
   "options": {
     "step": {
       "init": {
+        "title": "Options",
+        "menu_options": {
+          "credentials": "Charger credentials",
+          "cloud": "Mobilize account: add or reconnect",
+          "cloud_keys": "My PowerBox app keys (advanced)",
+          "cloud_remove": "Remove the Mobilize account"
+        }
+      },
+      "credentials": {
         "title": "Connection credentials",
         "description": "Change the account Home Assistant uses to connect to the charger. The connection is tested before saving.",
         "data": {
@@ -43,13 +86,58 @@
         "data_description": {
           "password": "Leave empty to keep the current password."
         }
+      },
+      "cloud_keys": {
+        "title": "My PowerBox app keys",
+        "description": "Usually not needed: the integration ships the My PowerBox app keys. Fill these fields only if the app changed its keys; leave them empty to go back to the integration's keys.",
+        "data": {
+          "cloud_gigya_api_key": "Gigya API key",
+          "cloud_oidc_client_id": "OIDC client_id",
+          "cloud_firebase_api_key": "Firebase API key"
+        }
+      },
+      "cloud_auth": {
+        "title": "Renault ID sign-in",
+        "description": "1. Open [this sign-in link]({auth_url}) and sign in with your My PowerBox account.\n2. The page ends on a `powerbox:/?code=…` address the browser cannot open. Copy it from the address bar, or from the developer tools (F12, Network tab, \"Preserve log\"): Location header of the last request.\n3. Paste it below. The link can only be used once.",
+        "data": {
+          "redirect_url": "powerbox:/?code=… URL"
+        }
+      },
+      "cloud_charge_point": {
+        "title": "Charger selection",
+        "data": {
+          "cloud_charge_point_id": "Charger"
+        }
+      },
+      "cloud_remove": {
+        "title": "Remove the Mobilize account",
+        "description": "Home Assistant will no longer read or change the charge schedule. The schedule already stored in the cloud keeps applying."
       }
     },
     "error": {
       "cannot_connect": "Cannot connect to PowerBox. Check the IP address.",
       "invalid_auth": "Invalid credentials. Check your username and password.",
       "timeout": "Connection timeout. PowerBox is not responding.",
-      "unknown": "Unexpected error during connection."
+      "unknown": "Unexpected error during connection.",
+      "cloud_auth": "Renault ID sign-in refused or code expired. Try again with the new link.",
+      "cloud_connect": "Mobilize cloud unreachable. Try again later.",
+      "cloud_no_charge_point": "No charger is linked to this Mobilize account."
+    }
+  },
+  "services": {
+    "set_charge_schedule": {
+      "name": "Set charge schedule",
+      "description": "Writes the daily charge schedule to the Mobilize cloud (Mobilize account required). Times are local (Europe/Paris) and converted to UTC with the current day's offset. Nothing is written if the schedule is already up to date; it is read back after writing.",
+      "fields": {
+        "device_id": {
+          "name": "Charger",
+          "description": "The PowerBox to schedule."
+        },
+        "slots": {
+          "name": "Slots",
+          "description": "List of {start, end} slots in HH:MM, local time. They replace the whole schedule."
+        }
+      }
     }
   }
 }

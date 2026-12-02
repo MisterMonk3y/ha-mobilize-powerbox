@@ -15,7 +15,7 @@
 >
 > **Compatible avec :** PowerBox Verso, PowerBox Uno
 >
-> **Type d'intégration :** Polling local (aucune connexion cloud)
+> **Type d'intégration :** Polling local. Le compte Mobilize (cloud) est **optionnel**, uniquement pour le planning de charge
 
 > [!WARNING]
 > ## Avertissement Général
@@ -34,7 +34,8 @@
 - ✅ **36 entités** dont état du branchement, mesures temps réel, V2G et TiC
 - ✅ **Diagnostics intégrés** pour le debug
 - ✅ **Options de reconfiguration** sans réinstaller
-- ✅ **API locale uniquement** (aucune connexion cloud)
+- ✅ **API locale** pour toutes les mesures (aucune connexion cloud nécessaire)
+- 🗓️ **Planning de charge** lu et modifié via votre compte Mobilize (optionnel), recalé automatiquement aux changements d'heure
 
 ### État de la Borne et du Branchement (toutes les 60s)
 - 🔌 Câble branché / véhicule connecté
@@ -117,6 +118,7 @@
 | **Vérifier SSL** | Laissez **décoché** | ❌ |
 
 5. Cliquez sur **Soumettre**
+6. Choisissez **Terminer sans compte Mobilize**, ou **Ajouter un compte Mobilize** pour gérer le planning de charge (voir [Planning de Charge](#️-planning-de-charge-compte-mobilize-optionnel))
 
 > [!TIP]
 > ### 🔍 Comment Trouver l'Adresse IP de votre PowerBox ?
@@ -138,7 +140,7 @@
 
 ## 📊 Capteurs Créés
 
-L'intégration crée automatiquement **36 entités** :
+L'intégration crée automatiquement **36 entités**, plus le capteur de planning si un compte Mobilize est configuré :
 
 ### État de la Borne
 - `binary_sensor.powerbox_cable_branche` - Câble branché dans la prise
@@ -183,6 +185,9 @@ L'intégration crée automatiquement **36 entités** :
 - `sensor.powerbox_courant_max_hors_ligne` - Courant max hors ligne
 - `sensor.powerbox_desequilibre_de_phases` - Déséquilibre de phases
 
+### Planning de Charge (compte Mobilize)
+- `sensor.powerbox_charge_schedule` - Plages de charge programmées, en heure locale
+
 ---
 
 > [!NOTE]
@@ -211,6 +216,101 @@ L'intégration crée automatiquement **36 entités** :
 > - ✅ Comparaisons périodiques
 >
 > 💡 **Le capteur utilise le type `total_increasing`** - Home Assistant gère automatiquement les différences pour calculer les consommations périodiques.
+
+---
+
+## 🗓️ Planning de Charge (compte Mobilize, optionnel)
+
+L'API locale de la borne n'expose pas le planning de charge : il est enregistré dans le **cloud Mobilize**, celui de l'appli **My PowerBox**. En ajoutant votre compte Mobilize, Home Assistant peut **lire** ce planning et le **modifier**.
+
+Sans compte Mobilize, l'intégration fonctionne exactement comme avant, en local uniquement.
+
+> [!WARNING]
+> ### API cloud non officielle
+> Cette partie repose sur l'API de l'appli My PowerBox, observée et non documentée par Mobilize. Une mise à jour de l'appli peut la casser : le planning déjà enregistré continue alors de s'appliquer, et les entités locales ne sont pas touchées. Utilisez-la avec **votre propre compte**, pour un usage personnel.
+
+### Pourquoi c'est utile
+
+Le cloud stocke les heures du planning en **UTC** et l'appli ne les recale pas au changement d'heure : deux fois par an, vos plages se décalent d'une heure. Le service de l'intégration convertit vos heures locales avec le décalage du jour ; appelé chaque jour par une automatisation, il corrige ce décalage tout seul.
+
+### Ajouter le compte Mobilize
+
+Vous pouvez l'ajouter à la création de l'intégration (après la connexion à la borne, choisissez **Ajouter un compte Mobilize**) ou plus tard : **Appareils et Services** → **Mobilize PowerBox** → **Configurer** → **Compte Mobilize : ajouter ou reconnecter**.
+
+La connexion se fait avec votre compte **Renault ID** (celui de l'appli My PowerBox). La page de connexion se termine sur une adresse `powerbox:/?code=…`, normalement destinée à l'appli : le navigateur ne sait pas l'ouvrir et reste sur une page blanche. Il faut donc la récupérer à la main, une seule fois :
+
+1. **Ouvrez le lien de connexion** affiché par Home Assistant dans un nouvel onglet de votre navigateur d'ordinateur (Chrome, Edge ou Firefox).
+2. **Avant de vous connecter**, ouvrez les outils de développement (**F12**) :
+   - onglet **Réseau** (Network) ;
+   - cochez **Conserver le journal** (Preserve log) ;
+   - tapez `continue` dans le filtre.
+3. **Connectez-vous** avec votre e-mail et votre mot de passe Renault ID, puis saisissez le **code de validation** reçu par e-mail si on vous le demande.
+4. La page devient blanche : c'est normal. Dans l'onglet Réseau, cliquez sur la requête **`authorize/continue`** (statut **302**).
+5. Dans **En-têtes** (Headers) → **En-têtes de réponse**, copiez la valeur de **Location**. Elle ressemble à :
+   `powerbox:/?code=st2.s.AtLt…&state=…`
+6. **Collez-la** dans le champ de Home Assistant et validez. Si votre compte a plusieurs bornes, choisissez la vôtre.
+
+> [!TIP]
+> - Le lien et le code ne servent **qu'une fois** et expirent vite : en cas d'erreur, Home Assistant affiche un nouveau lien, recommencez à l'étape 1.
+> - Si vous êtes déjà connecté à Renault ID dans ce navigateur, la page passe directement à l'étape 4, sans mot de passe.
+> - Si la page reste sur « Chargement en cours, veuillez patienter », vérifiez qu'un bloqueur de publicités ne bloque pas la page Renault ID.
+
+Une fois connecté, Home Assistant garde la session et la renouvelle tout seul. Si elle expire un jour, une notification **Réauthentification requise** apparaît : refaites simplement les étapes 1 à 6.
+
+> [!NOTE]
+> L'intégration fournit les identifiants publics de l'appli My PowerBox (les mêmes pour tous les utilisateurs, inutiles sans votre compte). Si l'appli les change, **Configurer** → **Clés de l'appli My PowerBox (avancé)** permet de les remplacer sans attendre une mise à jour. Laissez ces champs vides dans le cas normal.
+
+### Capteur
+
+`sensor.powerbox_charge_schedule` (**PowerBox Planning de charge**) affiche les plages en heure locale, par exemple `01:04-07:04, 15:04-17:04`, ou `Désactivé` si la charge programmée est coupée. Il est mis à jour toutes les heures.
+
+| Attribut | Contenu |
+|----------|---------|
+| `slots` | Plages en heure locale, avec le décalage du jour |
+| `slots_utc` | Plages telles qu'enregistrées dans le cloud (UTC) |
+| `smart_charge` | Charge programmée activée ou non |
+| `soc_min_level` | Seuil minimal de charge |
+| `eco_mode_dates` | Valeur brute du cloud |
+
+### Service `mobilize_powerbox.set_charge_schedule`
+
+Remplace **tout** le planning quotidien par les plages données, en heure locale (Europe/Paris).
+
+```yaml
+action: mobilize_powerbox.set_charge_schedule
+data:
+  device_id: <id de la PowerBox>
+  slots:
+    - {start: "01:04", end: "07:04"}
+    - {start: "15:04", end: "17:04"}
+```
+
+- Les heures sont converties en UTC avec le décalage du jour (une plage d'été à 01:34 devient 23:34 UTC la veille).
+- **Rien n'est écrit** si le cloud a déjà ce planning. Après une écriture, le planning est **relu** pour vérification.
+- Une plage mal formée ou qui en chevauche une autre est refusée avec un message d'erreur.
+- Une plage peut passer minuit (`22:30` → `06:30`).
+- Le service renvoie `written` (écriture faite ou non), `slots`, `dates` (valeur envoyée) et `cloud_dates` (valeur relue).
+
+#### Exemple : heures creuses recalées chaque nuit
+
+```yaml
+alias: PowerBox - planning heures creuses
+triggers:
+  - trigger: homeassistant
+    event: start
+  - trigger: time
+    at: "00:30:00"
+actions:
+  - action: mobilize_powerbox.set_charge_schedule
+    data:
+      device_id: <id de la PowerBox>
+      slots:
+        - {start: "01:04", end: "07:04"}
+        - {start: "15:04", end: "17:04"}
+mode: queued
+```
+
+Comme rien n'est écrit quand le planning est déjà bon, cette automatisation ne fait qu'une lecture par jour et une écriture aux changements d'heure.
 
 ---
 
@@ -302,9 +402,13 @@ Vous pouvez reconfigurer l'intégration sans la désinstaller :
 
 1. **Configuration** → **Appareils et Services**
 2. Cliquez sur **Mobilize PowerBox Verso**
-3. Cliquez sur **Configurer**
-4. Modifiez le compte, le mot de passe (laisser vide pour le garder) ou l'option SSL ; la connexion est testée avant l'enregistrement
-5. Enregistrez
+3. Cliquez sur **Configurer**, puis choisissez :
+   - **Identifiants de la borne** : modifiez le compte, le mot de passe (laisser vide pour le garder) ou l'option SSL ; la connexion est testée avant l'enregistrement
+   - **Compte Mobilize : ajouter ou reconnecter** : connexion Renault ID pour le planning de charge (voir [Planning de Charge](#️-planning-de-charge-compte-mobilize-optionnel))
+   - **Clés de l'appli My PowerBox (avancé)** : à utiliser seulement si l'appli a changé ses identifiants
+   - **Retirer le compte Mobilize** : l'intégration redevient purement locale ; le planning déjà enregistré continue de s'appliquer
+
+Les diagnostics masquent les jetons et l'identifiant de borne du compte Mobilize.
 
 ### Diagnostics
 

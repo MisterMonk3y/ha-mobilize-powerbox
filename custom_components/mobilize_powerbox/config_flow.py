@@ -1,7 +1,11 @@
 """Config flow for Mobilize PowerBox integration."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 import logging
+import secrets
+from typing import Any
+
 import voluptuous as vol
 import requests
 from urllib3.exceptions import InsecureRequestWarning
@@ -11,6 +15,8 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.const import CONF_HOST, CONF_USERNAME, CONF_PASSWORD, CONF_NAME
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.selector import (
+    SelectSelector,
+    SelectSelectorConfig,
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
@@ -27,7 +33,28 @@ from .const import (
     ERROR_TIMEOUT,
     ERROR_UNKNOWN,
     TIMEOUT_AUTH,
+    CONF_CLOUD_ALL,
+    CONF_CLOUD_CHARGE_POINT_ID,
+    CONF_CLOUD_KEYS,
+    CONF_CLOUD_FIREBASE_REFRESH_TOKEN,
+    CONF_CLOUD_REFRESH_TOKEN,
 )
+from .cloud_api import (
+    CloudAuthError,
+    CloudError,
+    MobilizeCloudClient,
+    build_authorize_url,
+    effective_keys,
+    extract_code,
+    generate_nonce,
+    generate_pkce,
+    has_default_keys,
+)
+
+CONF_REDIRECT_URL = "redirect_url"
+ERROR_CLOUD_AUTH = "cloud_auth"
+ERROR_CLOUD_CONNECT = "cloud_connect"
+ERROR_CLOUD_NO_CHARGE_POINT = "cloud_no_charge_point"
 
 # Désactiver les avertissements SSL pour certificats auto-signés
 requests.packages.urllib3.disable_warnings(InsecureRequestWarning)
@@ -90,11 +117,158 @@ class CannotConnect(Exception):
         super().__init__(message)
 
 
-class PowerBoxConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
+def _secret_selector() -> TextSelector:
+    return TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
+
+
+class MobilizeCloudSteps:
+    """Étapes communes « Compte Mobilize » (config flow, options, réauthentification).
+
+    La classe qui l'utilise fournit `self.hass`, `self._cloud_data` (clés et
+    session cloud en cours) et `_async_cloud_finish(cloud_data)`.
+    """
+
+    _cloud_data: dict[str, Any]
+    _pkce_verifier: str | None = None
+    _oauth_state: str | None = None
+    _raw_nonce: str | None = None
+    _charge_point_ids: list[str]
+
+    async def _async_cloud_finish(self, cloud_data: dict[str, Any]):
+        raise NotImplementedError
+
+    def _keys(self) -> tuple[str, str, str]:
+        """Clés effectives : saisies par l'utilisateur, sinon celles de l'appli."""
+        return effective_keys(*(self._cloud_data.get(key) for key in CONF_CLOUD_KEYS))
+
+    async def async_step_cloud(self, user_input=None):
+        """Ajout du compte Mobilize : connexion directe si les clés sont connues."""
+        if all(self._keys()):
+            return await self.async_step_cloud_auth()
+        return await self.async_step_cloud_keys()
+
+    async def async_step_cloud_keys(self, user_input=None):
+        """Clés de l'appli My PowerBox, pour remplacer celles de l'intégration."""
+        defaults = has_default_keys()
+        if user_input is not None:
+            for key in CONF_CLOUD_KEYS:
+                value = (user_input.get(key) or "").strip()
+                if value:
+                    self._cloud_data[key] = value
+                else:
+                    # Vide : on revient à la clé fournie par l'intégration
+                    self._cloud_data.pop(key, None)
+            return await self.async_step_cloud_auth()
+
+        marker = vol.Optional if defaults else vol.Required
+        schema = vol.Schema(
+            {
+                marker(
+                    key,
+                    description={"suggested_value": self._cloud_data.get(key)},
+                ): _secret_selector()
+                for key in CONF_CLOUD_KEYS
+            }
+        )
+        return self.async_show_form(step_id="cloud_keys", data_schema=schema)
+
+    async def async_step_cloud_auth(self, user_input=None):
+        """Connexion Renault ID : l'utilisateur colle l'URL powerbox:/?code=..."""
+        errors: dict[str, str] = {}
+
+        if user_input is not None and self._pkce_verifier:
+            try:
+                code = extract_code(user_input[CONF_REDIRECT_URL], self._oauth_state)
+                tokens, ids = await self.hass.async_add_executor_job(
+                    self._cloud_login, code, self._pkce_verifier, self._raw_nonce
+                )
+            except CloudAuthError as err:
+                _LOGGER.warning("Connexion Renault ID refusée : %s", err)
+                errors["base"] = ERROR_CLOUD_AUTH
+            except CloudError as err:
+                _LOGGER.warning("Cloud Mobilize injoignable : %s", err)
+                errors["base"] = ERROR_CLOUD_CONNECT
+            except Exception:  # noqa: BLE001
+                _LOGGER.exception("Erreur inattendue pendant la connexion Mobilize")
+                errors["base"] = ERROR_UNKNOWN
+            else:
+                if not ids:
+                    errors["base"] = ERROR_CLOUD_NO_CHARGE_POINT
+                else:
+                    self._cloud_data.update(tokens)
+                    self._charge_point_ids = ids
+                    current = self._cloud_data.get(CONF_CLOUD_CHARGE_POINT_ID)
+                    if len(ids) == 1 or current in ids:
+                        self._cloud_data[CONF_CLOUD_CHARGE_POINT_ID] = (
+                            current if current in ids else ids[0]
+                        )
+                        return await self._async_cloud_finish(self._cloud_data)
+                    return await self.async_step_cloud_charge_point()
+
+        # Nouveau PKCE à chaque affichage : un code ne sert qu'une fois
+        self._pkce_verifier, challenge = generate_pkce()
+        self._oauth_state = secrets.token_urlsafe(16)
+        self._raw_nonce, hashed_nonce = generate_nonce()
+        gigya_api_key, client_id, _ = self._keys()
+        auth_url = build_authorize_url(
+            gigya_api_key,
+            client_id,
+            challenge,
+            self._oauth_state,
+            hashed_nonce,
+        )
+        return self.async_show_form(
+            step_id="cloud_auth",
+            data_schema=vol.Schema({vol.Required(CONF_REDIRECT_URL): str}),
+            description_placeholders={"auth_url": auth_url},
+            errors=errors,
+        )
+
+    async def async_step_cloud_charge_point(self, user_input=None):
+        """Choix de la borne quand le compte en a plusieurs."""
+        if user_input is not None:
+            self._cloud_data[CONF_CLOUD_CHARGE_POINT_ID] = user_input[
+                CONF_CLOUD_CHARGE_POINT_ID
+            ]
+            return await self._async_cloud_finish(self._cloud_data)
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_CLOUD_CHARGE_POINT_ID): SelectSelector(
+                    SelectSelectorConfig(options=self._charge_point_ids)
+                )
+            }
+        )
+        return self.async_show_form(step_id="cloud_charge_point", data_schema=schema)
+
+    def _cloud_login(
+        self, code: str, verifier: str, raw_nonce: str | None
+    ) -> tuple[dict[str, str], list[str]]:
+        """Échange le code puis liste les bornes (exécuté dans l'executor)."""
+        client = MobilizeCloudClient(*self._keys())
+        try:
+            client.exchange_code(code, verifier, raw_nonce)
+            ids = client.get_charge_point_ids()
+            if not client.refresh_token or not client.firebase_refresh_token:
+                raise CloudAuthError("Session Renault ID ou Firebase incomplète")
+            return {
+                CONF_CLOUD_REFRESH_TOKEN: client.refresh_token,
+                CONF_CLOUD_FIREBASE_REFRESH_TOKEN: client.firebase_refresh_token,
+            }, ids
+        finally:
+            client.close()
+
+
+class PowerBoxConfigFlow(MobilizeCloudSteps, config_entries.ConfigFlow, domain=DOMAIN):
     """Handle a config flow for Mobilize PowerBox Verso."""
 
     VERSION = 1
     CONNECTION_CLASS = config_entries.CONN_CLASS_LOCAL_POLL
+
+    def __init__(self) -> None:
+        """Initialisation."""
+        self._data: dict[str, Any] = {}
+        self._cloud_data: dict[str, Any] = {}
+        self._charge_point_ids: list[str] = []
 
     async def async_step_user(self, user_input=None):
         """Handle the initial step."""
@@ -115,11 +289,9 @@ class PowerBoxConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 await self.async_set_unique_id(user_input[CONF_HOST])
                 self._abort_if_unique_id_configured()
                 
-                # Créer l'entrée de configuration
-                return self.async_create_entry(
-                    title=user_input.get(CONF_NAME, DEFAULT_NAME),
-                    data=user_input
-                )
+                # Compte Mobilize : étape optionnelle avant de créer l'entrée
+                self._data = user_input
+                return await self.async_step_cloud_choice()
                 
             except CannotConnect as err:
                 errors["base"] = err.error_code
@@ -146,6 +318,36 @@ class PowerBoxConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             }
         )
 
+    async def async_step_cloud_choice(self, user_input=None):
+        """Menu : terminer, ou ajouter le compte Mobilize (optionnel)."""
+        return self.async_show_menu(
+            step_id="cloud_choice", menu_options=["finish", "cloud"]
+        )
+
+    async def async_step_finish(self, user_input=None):
+        """Crée l'entrée sans compte Mobilize (comme avant)."""
+        return self.async_create_entry(
+            title=self._data.get(CONF_NAME, DEFAULT_NAME), data=self._data
+        )
+
+    async def async_step_reauth(self, entry_data: Mapping[str, Any]):
+        """Session Renault ID expirée : nouvelle connexion avec les mêmes clés."""
+        self._cloud_data = {
+            key: entry_data[key] for key in CONF_CLOUD_ALL if key in entry_data
+        }
+        return await self.async_step_cloud_auth()
+
+    async def _async_cloud_finish(self, cloud_data: dict[str, Any]):
+        if self.source == config_entries.SOURCE_REAUTH:
+            entry = self._get_reauth_entry()
+            return self.async_update_reload_and_abort(
+                entry, data={**entry.data, **cloud_data}
+            )
+        return self.async_create_entry(
+            title=self._data.get(CONF_NAME, DEFAULT_NAME),
+            data={**self._data, **cloud_data},
+        )
+
     @staticmethod
     @callback
     def async_get_options_flow(config_entry):
@@ -154,10 +356,52 @@ class PowerBoxConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return PowerBoxOptionsFlow()
 
 
-class PowerBoxOptionsFlow(config_entries.OptionsFlow):
+class PowerBoxOptionsFlow(MobilizeCloudSteps, config_entries.OptionsFlow):
     """Handle options flow for PowerBox."""
 
+    def __init__(self) -> None:
+        """Initialisation."""
+        self._cloud_data: dict[str, Any] = {}
+        self._charge_point_ids: list[str] = []
+
     async def async_step_init(self, user_input=None):
+        """Menu : identifiants de la borne ou compte Mobilize."""
+        menu = ["credentials", "cloud", "cloud_keys"]
+        if self.config_entry.data.get(CONF_CLOUD_REFRESH_TOKEN):
+            menu.append("cloud_remove")
+        # Clés déjà saisies proposées par défaut
+        self._cloud_data = {
+            key: self.config_entry.data[key]
+            for key in CONF_CLOUD_ALL
+            if key in self.config_entry.data and key != CONF_CLOUD_REFRESH_TOKEN
+        }
+        return self.async_show_menu(step_id="init", menu_options=menu)
+
+    async def _async_cloud_finish(self, cloud_data: dict[str, Any]):
+        # Les clés retirées du formulaire reviennent à celles de l'intégration
+        data = {
+            key: value
+            for key, value in self.config_entry.data.items()
+            if key not in CONF_CLOUD_KEYS
+        }
+        self.hass.config_entries.async_update_entry(
+            self.config_entry, data={**data, **cloud_data}
+        )
+        return self.async_create_entry(title="", data={})
+
+    async def async_step_cloud_remove(self, user_input=None):
+        """Retire le compte Mobilize : l'entrée redevient purement locale."""
+        if user_input is not None:
+            data = {
+                key: value
+                for key, value in self.config_entry.data.items()
+                if key not in CONF_CLOUD_ALL
+            }
+            self.hass.config_entries.async_update_entry(self.config_entry, data=data)
+            return self.async_create_entry(title="", data={})
+        return self.async_show_form(step_id="cloud_remove", data_schema=vol.Schema({}))
+
+    async def async_step_credentials(self, user_input=None):
         """Modifie les identifiants de connexion."""
         errors = {}
         data = self.config_entry.data
@@ -203,7 +447,7 @@ class PowerBoxOptionsFlow(config_entries.OptionsFlow):
         })
 
         return self.async_show_form(
-            step_id="init",
+            step_id="credentials",
             data_schema=options_schema,
             errors=errors,
         )

@@ -26,7 +26,9 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.config_entries import ConfigEntry
 
-from .const import DOMAIN, ATTR_SOURCE, ATTR_ESTIMATED
+from .const import DOMAIN, ATTR_SOURCE, ATTR_ESTIMATED, DATA_CLOUD_COORDINATOR
+from .cloud import PowerBoxCloudCoordinator
+from .schedule import ScheduleError, utc_slots
 from .coordinator import (
     PowerBoxRealtimeCoordinator,
     PowerBoxConfigCoordinator,
@@ -89,7 +91,16 @@ async def async_setup_entry(
         for description in STATUS_SENSORS
     ]
     
+    # Planning de charge : seulement si un compte Mobilize est configuré
+    cloud_sensors = []
+    coordinator_cloud = domain_data.get(DATA_CLOUD_COORDINATOR)
+    if coordinator_cloud is not None:
+        cloud_sensors.append(PowerBoxChargeScheduleSensor(coordinator_cloud, device_info))
+
     async_add_entities(realtime_sensors + config_sensors + status_sensors, True)
+    # Déjà lu au démarrage : pas de relecture du cloud à l'ajout
+    if cloud_sensors:
+        async_add_entities(cloud_sensors)
 
 
 # ============================================================================
@@ -945,3 +956,58 @@ class PowerBoxStatusSensor(CoordinatorEntity, SensorEntity):
     def available(self) -> bool:
         """Retourne si l'entité est disponible."""
         return self.coordinator.last_update_success
+
+
+# ============================================================================
+# PLANNING DE CHARGE (compte Mobilize, cloud) - Coordinateur 1 h
+# ============================================================================
+
+
+class PowerBoxChargeScheduleSensor(CoordinatorEntity, SensorEntity):
+    """Planning de charge enregistré dans le cloud Mobilize."""
+
+    _attr_icon = "mdi:calendar-clock"
+
+    def __init__(self, coordinator: PowerBoxCloudCoordinator, device_info):
+        """Initialisation."""
+        super().__init__(coordinator)
+        self.entity_id = "sensor.powerbox_charge_schedule"
+        self._attr_name = "PowerBox Planning de charge"
+        self._attr_unique_id = "powerbox_charge_schedule"
+        self._attr_device_info = device_info
+
+    @property
+    def available(self) -> bool:
+        """Disponible si la dernière lecture du cloud a réussi."""
+        return self.coordinator.last_update_success and bool(self.coordinator.data)
+
+    @property
+    def native_value(self) -> str | None:
+        """Plages en heure locale, ex. « 01:04-07:04, 15:04-17:04 »."""
+        data = self.coordinator.data
+        if not data:
+            return None
+        if str(data.get("SmartCharge")).lower() != "true":
+            return "Désactivé"
+        slots = self.coordinator.local_slots()
+        if not slots:
+            return "Aucune plage"
+        return ", ".join(f"{slot['start']}-{slot['end']}" for slot in slots)
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        """Plages locales et UTC, valeur brute du cloud."""
+        data = self.coordinator.data or {}
+        try:
+            slots_utc = utc_slots(data.get("EcoModeDates"))
+            slots = self.coordinator.local_slots()
+        except ScheduleError:
+            slots_utc, slots = [], []
+        return {
+            "slots": slots,
+            "slots_utc": slots_utc,
+            "smart_charge": str(data.get("SmartCharge")).lower() == "true",
+            "soc_min_level": data.get("SocMinLevel"),
+            "eco_mode_dates": data.get("EcoModeDates"),
+            "charge_point_id": self.coordinator.charge_point_id,
+        }

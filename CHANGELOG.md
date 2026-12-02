@@ -7,6 +7,18 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [1.8.0] - 2026-12-02
+
+### ✨ Nouveau : planning de charge via le compte Mobilize (optionnel)
+- Étape optionnelle **Compte Mobilize** dans la configuration et dans les options (ajout, reconnexion, retrait), avec réauthentification quand la session Renault ID expire
+- Les identifiants publics de l'appli My PowerBox sont fournis par l'intégration ; ils restent remplaçables dans les options (avancé)
+- **PowerBox Planning de charge** (`sensor.powerbox_charge_schedule`) : plages du cloud en heure locale, en UTC et valeur brute en attributs
+- Service **`mobilize_powerbox.set_charge_schedule`** : plages en heure locale Europe/Paris converties en UTC avec le décalage du jour, écriture seulement si le planning diffère, relecture de vérification
+- Diagnostics : clés, jetons et identifiant de borne du cloud masqués
+- Une entrée sans compte Mobilize se comporte comme avant ; le menu des options sépare désormais « Identifiants de la borne » et « Compte Mobilize »
+
+---
+
 ## [1.7.0] - 2026-11-02
 
 ### 🔧 Corrigé

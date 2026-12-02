@@ -18,21 +18,64 @@
           "name": "Nom personnalisé pour votre borne dans Home Assistant",
           "verify_ssl": "Laissez décoché pour les certificats auto-signés"
         }
+      },
+      "cloud_choice": {
+        "title": "Compte Mobilize (optionnel)",
+        "description": "La connexion à la borne fonctionne. Tu peux aussi ajouter ton compte Mobilize (appli My PowerBox) pour lire et modifier le planning de charge depuis Home Assistant. C'est facultatif et ça peut se faire plus tard dans les options.",
+        "menu_options": {
+          "finish": "Terminer sans compte Mobilize",
+          "cloud": "Ajouter un compte Mobilize"
+        }
+      },
+      "cloud_keys": {
+        "title": "Clés de l'appli My PowerBox",
+        "description": "Normalement inutile : l'intégration fournit les clés de l'appli My PowerBox. Remplis ces champs seulement si l'appli a changé ses clés ; laisse-les vides pour revenir à celles de l'intégration.",
+        "data": {
+          "cloud_gigya_api_key": "Clé API Gigya",
+          "cloud_oidc_client_id": "client_id OIDC",
+          "cloud_firebase_api_key": "Clé API Firebase"
+        }
+      },
+      "cloud_auth": {
+        "title": "Connexion Renault ID",
+        "description": "1. Ouvre [ce lien de connexion]({auth_url}) et connecte-toi avec ton compte My PowerBox.\n2. La page finit sur une adresse `powerbox:/?code=…` que le navigateur ne sait pas ouvrir. Copie-la depuis la barre d'adresse, ou depuis les outils de développement (F12, onglet Réseau, « Conserver le journal ») : en-tête Location de la dernière requête.\n3. Colle-la ci-dessous. Ce lien ne sert qu'une fois.",
+        "data": {
+          "redirect_url": "URL powerbox:/?code=…"
+        }
+      },
+      "cloud_charge_point": {
+        "title": "Choix de la borne",
+        "data": {
+          "cloud_charge_point_id": "Borne"
+        }
       }
     },
     "error": {
       "cannot_connect": "Impossible de se connecter à la PowerBox. Vérifiez l'adresse IP.",
       "invalid_auth": "Identifiants invalides. Vérifiez le nom d'utilisateur et le mot de passe.",
       "timeout": "Délai d'attente dépassé. La PowerBox ne répond pas.",
-      "unknown": "Erreur inattendue lors de la connexion."
+      "unknown": "Erreur inattendue lors de la connexion.",
+      "cloud_auth": "Connexion Renault ID refusée ou code expiré. Recommence avec le nouveau lien.",
+      "cloud_connect": "Cloud Mobilize injoignable. Réessaie plus tard.",
+      "cloud_no_charge_point": "Aucune borne n'est rattachée à ce compte Mobilize."
     },
     "abort": {
-      "already_configured": "Cette PowerBox est déjà configurée"
+      "already_configured": "Cette PowerBox est déjà configurée",
+      "reauth_successful": "Compte Mobilize reconnecté"
     }
   },
   "options": {
     "step": {
       "init": {
+        "title": "Options",
+        "menu_options": {
+          "credentials": "Identifiants de la borne",
+          "cloud": "Compte Mobilize : ajouter ou reconnecter",
+          "cloud_keys": "Clés de l'appli My PowerBox (avancé)",
+          "cloud_remove": "Retirer le compte Mobilize"
+        }
+      },
+      "credentials": {
         "title": "Identifiants de connexion",
         "description": "Changez le compte utilisé par Home Assistant pour se connecter à la borne. La connexion est testée avant l'enregistrement.",
         "data": {
@@ -43,13 +86,58 @@
         "data_description": {
           "password": "Laissez vide pour garder le mot de passe actuel."
         }
+      },
+      "cloud_keys": {
+        "title": "Clés de l'appli My PowerBox",
+        "description": "Normalement inutile : l'intégration fournit les clés de l'appli My PowerBox. Remplis ces champs seulement si l'appli a changé ses clés ; laisse-les vides pour revenir à celles de l'intégration.",
+        "data": {
+          "cloud_gigya_api_key": "Clé API Gigya",
+          "cloud_oidc_client_id": "client_id OIDC",
+          "cloud_firebase_api_key": "Clé API Firebase"
+        }
+      },
+      "cloud_auth": {
+        "title": "Connexion Renault ID",
+        "description": "1. Ouvre [ce lien de connexion]({auth_url}) et connecte-toi avec ton compte My PowerBox.\n2. La page finit sur une adresse `powerbox:/?code=…` que le navigateur ne sait pas ouvrir. Copie-la depuis la barre d'adresse, ou depuis les outils de développement (F12, onglet Réseau, « Conserver le journal ») : en-tête Location de la dernière requête.\n3. Colle-la ci-dessous. Ce lien ne sert qu'une fois.",
+        "data": {
+          "redirect_url": "URL powerbox:/?code=…"
+        }
+      },
+      "cloud_charge_point": {
+        "title": "Choix de la borne",
+        "data": {
+          "cloud_charge_point_id": "Borne"
+        }
+      },
+      "cloud_remove": {
+        "title": "Retirer le compte Mobilize",
+        "description": "Home Assistant ne lira et ne modifiera plus le planning de charge. Le planning déjà enregistré dans le cloud continue de s'appliquer."
       }
     },
     "error": {
       "cannot_connect": "Impossible de se connecter à la PowerBox. Vérifiez l'adresse IP.",
       "invalid_auth": "Identifiants invalides. Vérifiez le nom d'utilisateur et le mot de passe.",
       "timeout": "Délai d'attente dépassé. La PowerBox ne répond pas.",
-      "unknown": "Erreur inattendue lors de la connexion."
+      "unknown": "Erreur inattendue lors de la connexion.",
+      "cloud_auth": "Connexion Renault ID refusée ou code expiré. Recommence avec le nouveau lien.",
+      "cloud_connect": "Cloud Mobilize injoignable. Réessaie plus tard.",
+      "cloud_no_charge_point": "Aucune borne n'est rattachée à ce compte Mobilize."
+    }
+  },
+  "services": {
+    "set_charge_schedule": {
+      "name": "Définir le planning de charge",
+      "description": "Écrit le planning quotidien de charge dans le cloud Mobilize (compte Mobilize requis). Les heures sont locales (Europe/Paris) et converties en UTC avec le décalage du jour. Rien n'est écrit si le planning est déjà à jour ; il est relu après écriture.",
+      "fields": {
+        "device_id": {
+          "name": "Borne",
+          "description": "La PowerBox à programmer."
+        },
+        "slots": {
+          "name": "Plages",
+          "description": "Liste de plages {start, end} au format HH:MM, heure locale. Elles remplacent tout le planning."
+        }
+      }
     }
   }
 }

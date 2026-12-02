@@ -36,3 +36,6 @@ STRUCTURE.md
 *.tmp
 *.bak
 *.log
+
+# Tests du dépôt
+!tests/test_*.py

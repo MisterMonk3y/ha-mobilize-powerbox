@@ -8,7 +8,12 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN, DATA_COORDINATOR
+from .const import (
+    DOMAIN,
+    DATA_COORDINATOR,
+    DATA_CLOUD_COORDINATOR,
+    CONF_CLOUD_ALL,
+)
 
 # Informations sensibles à masquer
 TO_REDACT = {
@@ -20,7 +25,31 @@ TO_REDACT = {
     "serial",
     "password",
     "simpin",
+    # Compte Mobilize (cloud) : clés de l'appli, session, identifiant de borne
+    *CONF_CLOUD_ALL,
+    "refresh_token",
+    "access_token",
+    "charge_point_id",
 }
+
+
+def _serialize_cloud(coordinator) -> dict[str, Any] | None:
+    """Planning cloud, sans jeton ni identifiant."""
+    if coordinator is None:
+        return None
+    data = coordinator.data or {}
+    try:
+        slots = coordinator.local_slots()
+    except ValueError:
+        slots = None
+    return {
+        "last_update_success": coordinator.last_update_success,
+        "update_interval": str(coordinator.update_interval),
+        "smart_charge": data.get("SmartCharge"),
+        "soc_min_level": data.get("SocMinLevel"),
+        "eco_mode_dates": data.get("EcoModeDates"),
+        "slots_local": slots,
+    }
 
 
 def _serialize_meters(meters_parsed: dict | None) -> dict | None:
@@ -116,6 +145,7 @@ async def async_get_config_entry_diagnostics(
             "configs": _serialize_configs(configs),
             "status": status,
         },
+        "cloud": _serialize_cloud(domain_data.get(DATA_CLOUD_COORDINATOR)),
         "config": async_redact_data(dict(entry.data), TO_REDACT),
     }
 

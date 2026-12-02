@@ -1,0 +1,12 @@
+set_charge_schedule:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: mobilize_powerbox
+    slots:
+      required: true
+      example: '[{"start": "01:04", "end": "07:04"}, {"start": "15:04", "end": "17:04"}]'
+      selector:
+        object:
