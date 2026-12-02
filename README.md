@@ -259,7 +259,7 @@ La page de connexion se termine sur une adresse `powerbox:/?code=…`, normaleme
 
 ℹ️ **À noter**
 
-L'intégration fournit les identifiants publics de l'appli My PowerBox (les mêmes pour tous les utilisateurs, inutiles sans votre compte). Si l'appli les change, **Configurer** → **Clés de l'appli My PowerBox (avancé)** permet de les remplacer sans attendre une mise à jour. Laissez ces champs vides dans le cas normal.
+L'intégration fournit les identifiants publics de l'appli My PowerBox (les mêmes pour tous les utilisateurs, inutiles sans votre compte) : vous n'avez rien à saisir à ce sujet. Si Renault les change dans une future version de son appli, une mise à jour de l'intégration suffira.
 
 ### Capteur
 
@@ -425,7 +425,6 @@ Vous pouvez reconfigurer l'intégration sans la désinstaller :
 3. Cliquez sur **Configurer**, puis choisissez :
    - **Identifiants de la borne** : modifiez le compte, le mot de passe (laisser vide pour le garder) ou l'option SSL ; la connexion est testée avant l'enregistrement
    - **Compte Mobilize : ajouter ou reconnecter** : connexion par e-mail et mot de passe Renault ID pour le planning de charge (voir [Planning de Charge](#️-planning-de-charge-compte-mobilize-optionnel))
-   - **Clés de l'appli My PowerBox (avancé)** : à utiliser seulement si l'appli a changé ses identifiants
    - **Retirer le compte Mobilize** : l'intégration redevient purement locale ; le planning déjà enregistré continue de s'appliquer
 
 Les diagnostics masquent les jetons et l'identifiant de borne du compte Mobilize.

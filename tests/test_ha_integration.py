@@ -317,8 +317,8 @@ async def test_config_flow_without_builtin_keys_asks_for_them(hass: HomeAssistan
     assert result["data"] == {**LOCAL_DATA, **CLOUD_DATA, **LOGIN_TOKENS}
 
 
-async def test_options_clearing_key_overrides(hass: HomeAssistant, local_api):
-    """Vider les clés dans les options revient à celles de l'intégration."""
+async def test_options_reconnect_mobilize_account(hass: HomeAssistant, local_api):
+    """Reconnexion depuis les options, puis rechargement réel de l'intégration."""
     entry, _ = await _setup(hass, {**LOCAL_DATA, **CLOUD_DATA}, FakeCloud())
     new_tokens = {
         CONF_CLOUD_REFRESH_TOKEN: "refresh-new",
@@ -331,25 +331,20 @@ async def test_options_clearing_key_overrides(hass: HomeAssistant, local_api):
         return_value=FakeCloud(),
     ):
         result = await hass.config_entries.options.async_init(entry.entry_id)
-        assert result["menu_options"] == [
-            "credentials", "cloud", "cloud_keys", "cloud_remove"
-        ]
+        assert result["menu_options"] == ["credentials", "cloud", "cloud_remove"]
         result = await hass.config_entries.options.async_configure(
-            result["flow_id"], {"next_step_id": "cloud_keys"}
+            result["flow_id"], {"next_step_id": "cloud"}
         )
-        result = await hass.config_entries.options.async_configure(result["flow_id"], {})
         assert result["type"] is FlowResultType.MENU
         result = await hass.config_entries.options.async_configure(
             result["flow_id"], {"next_step_id": "cloud_auth"}
         )
         assert result["step_id"] == "cloud_auth"
-        assert "builtin-g" in result["description_placeholders"]["auth_url"]
         result = await hass.config_entries.options.async_configure(
             result["flow_id"], {"redirect_url": "powerbox:/?code=abc"}
         )
         await hass.async_block_till_done()
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert CONF_CLOUD_GIGYA_API_KEY not in entry.data
     assert entry.data[CONF_CLOUD_REFRESH_TOKEN] == "refresh-new"
     assert entry.data[CONF_CLOUD_FIREBASE_REFRESH_TOKEN] == "fb-new"
     assert entry.data[CONF_CLOUD_CHARGE_POINT_ID] == "PBX-1"

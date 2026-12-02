@@ -320,7 +320,6 @@ class PowerBoxConfigFlow(MobilizeCloudSteps, config_entries.ConfigFlow, domain=D
     """Handle a config flow for Mobilize PowerBox Verso."""
 
     VERSION = 1
-    CONNECTION_CLASS = config_entries.CONN_CLASS_LOCAL_POLL
 
     def __init__(self) -> None:
         """Initialisation."""
@@ -424,7 +423,7 @@ class PowerBoxOptionsFlow(MobilizeCloudSteps, config_entries.OptionsFlow):
 
     async def async_step_init(self, user_input=None):
         """Menu : identifiants de la borne ou compte Mobilize."""
-        menu = ["credentials", "cloud", "cloud_keys"]
+        menu = ["credentials", "cloud"]
         if self.config_entry.data.get(CONF_CLOUD_REFRESH_TOKEN):
             menu.append("cloud_remove")
         # Clés déjà saisies proposées par défaut

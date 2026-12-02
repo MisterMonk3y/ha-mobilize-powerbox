@@ -89,7 +89,6 @@
         "menu_options": {
           "credentials": "Charger credentials",
           "cloud": "Mobilize account: add or reconnect",
-          "cloud_keys": "My PowerBox app keys (advanced)",
           "cloud_remove": "Remove the Mobilize account"
         }
       },

@@ -17,12 +17,13 @@ L'API locale de la borne n'expose pas le planning de charge : il est enregistré
 - Connexion par **e-mail et mot de passe Renault ID**, directement dans Home Assistant ; le mot de passe n'est pas enregistré
 - Connexion par navigateur en option avancée, pour les comptes qui exigent une vérification supplémentaire
 - Session conservée et renouvelée automatiquement ; si elle expire, Home Assistant lance la **réauthentification**
-- Identifiants publics de l'appli My PowerBox fournis par l'intégration, remplaçables dans les options (« Clés de l'appli My PowerBox (avancé) »)
+- Identifiants publics de l'appli My PowerBox fournis par l'intégration : rien à saisir
 - **PowerBox Planning de charge** (`sensor.powerbox_charge_schedule`) : plages en heure locale ; attributs `slots`, `slots_utc`, `smart_charge`, `soc_min_level`, `eco_mode_dates` ; lecture toutes les heures
 - Service **`mobilize_powerbox.set_charge_schedule`** : plages en heure locale (Europe/Paris) converties en UTC avec le décalage du jour, ce qui corrige le décalage d'une heure que l'appli laisse au changement d'heure ; écriture seulement si le planning diffère, puis relecture de vérification ; refus des plages mal formées ou qui se chevauchent
 
 ### ⚡ Amélioré
-- Le menu **Configurer** propose désormais « Identifiants de la borne », « Compte Mobilize », « Clés de l'appli (avancé) » et « Retirer le compte Mobilize »
+- Le menu **Configurer** propose désormais « Identifiants de la borne », « Compte Mobilize » et, si un compte est configuré, « Retirer le compte Mobilize »
+- Suppression de la constante obsolète `CONN_CLASS_LOCAL_POLL` (avertissement au démarrage, retirée de Home Assistant en 2027.5)
 - Diagnostics : jetons, clés et identifiant de borne du compte Mobilize masqués
 - Tests automatisés : conversion UTC et heure d'été, client cloud, parcours de configuration
 

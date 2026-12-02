@@ -89,7 +89,6 @@
         "menu_options": {
           "credentials": "Identifiants de la borne",
           "cloud": "Compte Mobilize : ajouter ou reconnecter",
-          "cloud_keys": "Clés de l'appli My PowerBox (avancé)",
           "cloud_remove": "Retirer le compte Mobilize"
         }
       },
